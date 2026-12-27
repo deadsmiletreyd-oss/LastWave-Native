@@ -386,7 +386,8 @@ internal fun StatPill(label: String, value: Long, modifier: Modifier = Modifier)
     Surface(
         modifier = modifier,
         shape = StatPillShape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+        tonalElevation = 1.dp,
     ) {
         Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
