@@ -406,7 +406,7 @@ internal fun resolveMiniPlayerSwipe(
 
 
 @Composable
-internal fun AnimatedPlayPauseIcon(isPlaying: Boolean, modifier: Modifier = Modifier) {
+internal fun AnimatedPlayPauseIcon(isPlaying: Boolean, modifier: Modifier = Modifier, tint: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified) {
     AnimatedContent(
         targetState = isPlaying,
         transitionSpec = {
@@ -428,6 +428,7 @@ internal fun AnimatedPlayPauseIcon(isPlaying: Boolean, modifier: Modifier = Modi
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { rotationZ = spin.value },
+            tint = tint,
         )
     }
 }
