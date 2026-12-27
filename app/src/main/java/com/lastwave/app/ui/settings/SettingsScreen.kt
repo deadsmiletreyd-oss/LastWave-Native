@@ -1214,6 +1214,18 @@ fun SettingsScreen(
                                 isHighlighted = (highlightedSettingId == "audio.crossfade"),
                             )
                         }
+                        add { position ->
+                            SettingsToggleCard(
+                                icon = Icons.Rounded.GraphicEq,
+                                iconContainer = MaterialTheme.colorScheme.secondaryContainer,
+                                iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                title = stringResource(R.string.settings_pause_fade),
+                                subtitle = stringResource(R.string.settings_pause_fade_sub),
+                                checked = misc.pauseFadeEnabled,
+                                onCheckedChange = viewModel::setPauseFadeEnabled,
+                                position = position,
+                            )
+                        }
                         if (misc.crossfadeEnabled) {
                             add { position ->
                                 CrossfadeDurationRow(

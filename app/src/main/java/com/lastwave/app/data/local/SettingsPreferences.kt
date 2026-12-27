@@ -293,6 +293,8 @@ data class MiscSettings(
     val lyricsCentered: Boolean = false,
     /** Blend the end of one queued track into the beginning of the next. */
     val crossfadeEnabled: Boolean = false,
+    /** Smooth volume fade when pausing/resuming (default off). */
+    val pauseFadeEnabled: Boolean = false,
     /** When the queue runs out, keep playing similar songs (radio). Off = stop at the end. */
     val autoplaySimilarEnabled: Boolean = true,
     /** Crossfade length in seconds; kept within the native settings slider range. */
@@ -586,6 +588,7 @@ class SettingsPreferences @Inject constructor(
         val APP_VOLUME = floatPreferencesKey("lw_app_volume")
         val APP_VOLUME_CAST_FIX_DONE = booleanPreferencesKey("lw_app_volume_cast_fix_done")
         val CROSSFADE_ENABLED = booleanPreferencesKey("lw_crossfade_enabled")
+        val PAUSE_FADE_ENABLED = booleanPreferencesKey("lw_pause_fade_enabled")
         val AUTOPLAY_SIMILAR_ENABLED = booleanPreferencesKey("lw_autoplay_similar_enabled")
         val CROSSFADE_SECONDS = intPreferencesKey("lw_crossfade_seconds")
         val LYRICS_STYLE = stringPreferencesKey("lw_lyrics_style")
@@ -736,6 +739,7 @@ class SettingsPreferences @Inject constructor(
                 lyricsFontScale = (p.readSafely(Keys.LYRICS_FONT_SCALE) ?: 1.0f).coerceIn(0.7f, 1.5f),
                 lyricsCentered = p.readSafely(Keys.LYRICS_CENTERED) ?: false,
                 crossfadeEnabled = p.readSafely(Keys.CROSSFADE_ENABLED) ?: false,
+                pauseFadeEnabled = p.readSafely(Keys.PAUSE_FADE_ENABLED) ?: false,
                 autoplaySimilarEnabled = p.readSafely(Keys.AUTOPLAY_SIMILAR_ENABLED) ?: true,
                 crossfadeSeconds = (p.readSafely(Keys.CROSSFADE_SECONDS) ?: 5).coerceIn(1, 12),
                 lyricsStyle = LyricsStyle.fromId(p.readSafely(Keys.LYRICS_STYLE)),
@@ -1311,6 +1315,10 @@ class SettingsPreferences @Inject constructor(
         dataStore.edit {
             it[Keys.CROSSFADE_ENABLED] = enabled
         }
+    }
+
+    suspend fun setPauseFadeEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.PAUSE_FADE_ENABLED] = enabled }
     }
 
     suspend fun setCrossfadeSeconds(seconds: Int) {

@@ -551,6 +551,7 @@ class MusicPlayer @Inject constructor(
     private var sleepTimerStep = 0
     @Volatile
     internal var crossfadeEnabled = false
+    @Volatile internal var pauseFadeEnabled = false
     internal var logicalShuffleEnabled = false
     private var unshuffledQueueOrder: List<String>? = null
     private var suppressingQueueEvents = false
@@ -766,6 +767,7 @@ class MusicPlayer @Inject constructor(
     /** Guard so pause() inside pauseForAudioFocus doesn't drop the restore flag. */
     @Volatile private var pausingForAudioFocus = false
     internal var pauseFade: PlaybackPauseFade? = null
+    internal var resumeFade: PlaybackPauseFade? = null
         private set
     /** Every ExoPlayer audio sink, so DAC routing/rate follow player rebuilds. */
     internal val audioSinks = CopyOnWriteArrayList<NativeProcessingAudioSink>()
@@ -2901,6 +2903,7 @@ class MusicPlayer @Inject constructor(
                 }
                 musicHapticsController.updateConfig(settings.musicHapticsConfig)
                 crossfadeEnabled = settings.crossfadeEnabled
+                pauseFadeEnabled = settings.pauseFadeEnabled
                 if (autoplaySimilarEnabled && !settings.autoplaySimilarEnabled) {
                     withContext(Dispatchers.Main.immediate) {
                         if (!explicitMixActive) disableRadioQueue()
@@ -3887,12 +3890,41 @@ class MusicPlayer @Inject constructor(
             player.prepare()
         }
         reclaimUsbBeforePlay()
+        resumeFade?.cancel()
+        resumeFade = if (pauseFadeEnabled && !isCasting && playerDelegate.isInitialized()) {
+            val decks = listOfNotNull(player, outgoingPlayer, currentStandby()).distinct()
+            val startGain = ((decks.firstOrNull()?.volume ?: 0f) / appVolume.coerceAtLeast(0.001f)).coerceIn(0f, 1f)
+            PlaybackPauseFade(
+                scope = CoroutineScope(applicationScope.coroutineContext + Dispatchers.Main.immediate),
+                onGain = { gain ->
+                    val g = gain.coerceIn(0f, 1f)
+                    decks.forEach { d -> runCatching { d.volume = appVolume * g } }
+                    autoMixCoordinator.get().setBaseVolume(appVolume * g)
+                },
+                onEnd = { completed ->
+                    if (completed) {
+                        decks.forEach { d -> runCatching { d.volume = appVolume } }
+                        runCatching { settleVolume() }
+                        autoMixCoordinator.get().setBaseVolume(appVolume)
+                    }
+                },
+            ).also { fade ->
+                resumeFade = fade
+                fade.start(durationMs = 300L, fromGain = startGain, toGain = 1f)
+            }
+        } else {
+            // ensure volume not stuck low after interrupted fade
+            val decks = listOfNotNull(player, outgoingPlayer, currentStandby()).distinct()
+            decks.forEach { d -> runCatching { d.volume = appVolume } }
+            autoMixCoordinator.get().setBaseVolume(appVolume)
+            null
+        }
         outgoingPlayer?.play()
         player.play()
         runCatching { autoMixCoordinator.get().setTransportPaused(!player.playWhenReady) }
     }
 
-    fun pause() = onMain { pauseTransport(animate = true) }
+    fun pause() = onMain { pauseTransport(animate = pauseFadeEnabled) }
 
     /** Keep the queue installed. A later transport command or Cast handoff owns its own resume decision. */
     @MainThread
@@ -3905,6 +3937,7 @@ class MusicPlayer @Inject constructor(
         }
         val casting = isCasting
         pauseFade?.let { it.end(); return null }
+        resumeFade?.cancel(); resumeFade = null
         val resolving = resolvingMediaIds[mediaId] == playRequestGeneration.get()
         val wantedPlayback = before.isPlaying || resolving || (!casting && before.isBuffering &&
             (playbackRecoveryJob?.isActive == true || (playerDelegate.isInitialized() && player.playWhenReady &&
@@ -3970,7 +4003,7 @@ class MusicPlayer @Inject constructor(
             if (focusInitiated && playerDelegate.isInitialized()) syncUsbHoldWithPlayback(player, focusLost = true)
             PlaybackDiagnostics.event("Player", "pause-complete focus=$focusInitiated zeroVol=$zeroVolumeInitiated disconnect=$disconnectInitiated cast=$isCasting")
         }
-        if (animate && !isCasting && playerDelegate.isInitialized() && player.isPlaying) {
+        if (animate && pauseFadeEnabled && !isCasting && playerDelegate.isInitialized() && player.isPlaying) {
             PlaybackDiagnostics.event("Player", "pause-fade-start")
             val volumes = listOfNotNull(player, outgoingPlayer, currentStandby())
                 .distinct().associateWith { it.volume }
@@ -3992,7 +4025,7 @@ class MusicPlayer @Inject constructor(
                 },
             )
             pauseFade = fade
-            fade.start()
+            fade.start(durationMs = 300L)
         } else {
             completePause()
         }
@@ -4002,6 +4035,9 @@ class MusicPlayer @Inject constructor(
         val fade = pauseFade
         pauseFade = null
         fade?.cancel()
+        val rf = resumeFade
+        resumeFade = null
+        rf?.cancel()
     }
 
     internal fun onTransportAction() = onMain {

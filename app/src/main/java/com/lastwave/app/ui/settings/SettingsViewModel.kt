@@ -1049,6 +1049,10 @@ class SettingsViewModel @Inject constructor(
         settingsPreferences.setCrossfadeEnabled(enabled)
         if (enabled) autoMixPreferences.setAutoMixEnabled(false)
     }
+
+    fun setPauseFadeEnabled(enabled: Boolean) = launchSettingsAction("update pause fade") {
+        settingsPreferences.setPauseFadeEnabled(enabled)
+    }
     fun setCrossfadeSeconds(seconds: Int) = launchSettingsAction("update crossfade duration") {
         settingsPreferences.setCrossfadeSeconds(seconds.coerceIn(1, 12))
     }
