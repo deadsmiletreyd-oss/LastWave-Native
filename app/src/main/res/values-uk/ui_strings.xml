@@ -47,7 +47,7 @@
     <string name="set_monet_color_presets" formatted="false">"Шаблони кольорів Моне"</string>
     <string name="set_monet_color" formatted="false">"Монетний динамічний колір"</string>
     <string name="set_mono" formatted="false">"Моно"</string>
-    <string name="common_player_heading" formatted="false">"ЗАРАЗ ГРАВЦЯ"</string>
+    <string name="common_player_heading" formatted="false">"ЗАРАЗ ГРАЄ"</string>
     <string name="set_bg_style" formatted="false">"Відтворюється тло"</string>
     <string name="set_output_and_loudness" formatted="false">"Вихідний &amp; Гучність"</string>
     <string name="player_playing_queue" formatted="false">"ГРАТИ ЧЕРГУ"</string>

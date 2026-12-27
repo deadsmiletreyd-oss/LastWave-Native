@@ -1543,32 +1543,7 @@ internal fun FullPlayer(
                                     modifier = Modifier.size(26.dp),
                                 )
                             }
-                            if (currentTab == FullPlayerTab.NOW_PLAYING) {
-                            Column(
-                                Modifier
-                                    .align(Alignment.Center)
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 96.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    textContext.getString(R.string.common_player_heading),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isThemeLight) Color(0xFF222226) else Color.White.copy(alpha = 0.95f),
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.9.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    state.sourceLabel.takeIf { it.isNotBlank() } ?: "LastWave",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (isThemeLight) Color(0xFF444448) else Color.White.copy(alpha = 0.70f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            } else {
+                            if (currentTab != FullPlayerTab.NOW_PLAYING) {
                             // BitChord-style compact header: artwork thumb + track title/artist.
                             Row(
                                 Modifier

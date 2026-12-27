@@ -47,7 +47,7 @@
     <string name="set_monet_color_presets" formatted="false">"Monet rang sozlamalari"</string>
     <string name="set_monet_color" formatted="false">"Monetning dinamik rangi"</string>
     <string name="set_mono" formatted="false">"Mono"</string>
-    <string name="common_player_heading" formatted="false">"HOZIR O'YNALAYMAN"</string>
+    <string name="common_player_heading" formatted="false">"HOZIR IJRO ETILMOQDA"</string>
     <string name="set_bg_style" formatted="false">"Hozir fonda ijro etilmoqda"</string>
     <string name="set_output_and_loudness" formatted="false">"&amp; ovoz balandligini chiqarish"</string>
     <string name="player_playing_queue" formatted="false">"O'YNASH NAVBATI"</string>

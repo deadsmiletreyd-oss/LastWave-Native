@@ -47,7 +47,7 @@
     <string name="set_monet_color_presets" formatted="false">"Цветовые пресеты Монета"</string>
     <string name="set_monet_color" formatted="false">"Динамический цвет монет"</string>
     <string name="set_mono" formatted="false">"Моно"</string>
-    <string name="common_player_heading" formatted="false">"СЕЙЧАС ИГРОКА"</string>
+    <string name="common_player_heading" formatted="false">"СЕЙЧАС ИГРАЕТ"</string>
     <string name="set_bg_style" formatted="false">"Сейчас проигрывается фон"</string>
     <string name="set_output_and_loudness" formatted="false">"Вывод &amp; Глубина"</string>
     <string name="player_playing_queue" formatted="false">"ИГРАТНЫЙ КОЗЕЙ"</string>

@@ -402,142 +402,83 @@ internal fun MainControls(state: MusicPlayerState, player: MusicPlayer, isTransl
             horizontalArrangement = Arrangement.spacedBy(gapSize, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-        LiquidGlassSurface(
-            glassModifier = Modifier.liquidGlassChrome(CircleShape, LocalLiquidGlass.current, LiquidGlassPreset.PlayerControls, interactionSource = prevInteraction),
-            onClick = hapticClick {
-                scope.launch {
-                    prevNudge.snapTo(-10f)
-                    prevNudge.animateTo(0f, ExpressiveMotion.spatialFast())
-                }
-                player.previous()
-            },
-            interactionSource = prevInteraction,
-            shape = CircleShape,
-            color = sideContainer,
-            contentColor = sideContent,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
+        // BitChord-style: plain large icons (no pill/glass), accent-driven.
+        val iconTint = if (isTranslucent) playerForeground.copy(alpha = 0.96f) else MaterialTheme.colorScheme.primary
+        val onPrevClick = hapticClick {
+            scope.launch {
+                prevNudge.snapTo(-10f)
+                prevNudge.animateTo(0f, ExpressiveMotion.spatialFast())
+            }
+            player.previous()
+        }
+        val onPlayClick = hapticClick(if (state.isPlaying) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn) {
+            scope.launch {
+                playPulse.snapTo(1.07f)
+                playPulse.animateTo(1f, spring(dampingRatio = 0.50f, stiffness = 420f))
+            }
+            player.togglePlayPause()
+        }
+        val onNextClick = hapticClick {
+            scope.launch {
+                nextNudge.snapTo(10f)
+                nextNudge.animateTo(0f, ExpressiveMotion.spatialFast())
+            }
+            player.next()
+        }
+        Box(
             modifier = Modifier
                 .size(sideSize)
                 .playerLikeNextTarget()
-                .graphicsLayer {
-                    scaleX = prevScale
-                    scaleY = prevScale
-                },
+                .graphicsLayer { scaleX = prevScale; scaleY = prevScale }
+                .clickable(interactionSource = prevInteraction, indication = null, onClick = onPrevClick),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Rounded.SkipPrevious,
-                    textContext.getString(R.string.desc_previous),
-                    Modifier.size(if (isTranslucent) 28.dp else 31.dp).graphicsLayer { translationX = prevNudge.value },
-                )
-            }
+            Icon(
+                Icons.Rounded.SkipPrevious,
+                textContext.getString(R.string.desc_previous),
+                Modifier.size(if (isTranslucent) 32.dp else 36.dp).graphicsLayer { translationX = prevNudge.value },
+                tint = iconTint,
+            )
         }
-        val pillCorner by animateDpAsState(
-            targetValue = if (state.isPlaying) 18.dp else 30.dp,
-            animationSpec = ExpressiveMotion.spatialSpring(),
-            label = "classicPlayCorner",
-        )
-        val pillShape = SkinCornerShape(pillCorner)
-        // Single source of truth for "glass is actually refracting": the
-        // container helper returns Transparent only when setting + device
-        // capability + backdrop all hold. The old contentColor checked only
-        // the *setting*, so setting-ON with an inactive effect (incapable
-        // device, missing backdrop) rendered a white icon on the solid-white
-        // fallback below â€” the "whole white" play button. Gating content on
-        // the same active flag closes that mismatch for every path.
-        val isPillGlassActive = LocalLiquidGlass.current &&
-            isLiquidGlassBackdropSupported() &&
-            LocalLiquidGlassBackdrop.current != null
-        LiquidGlassSurface(
-            glassModifier = Modifier.liquidGlassChrome(pillShape, LocalLiquidGlass.current, LiquidGlassPreset.FloatingControls, interactionSource = playInteraction),
-            onClick = hapticClick(if (state.isPlaying) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn) {
-                scope.launch {
-                    playPulse.snapTo(1.07f)
-                    playPulse.animateTo(1f, spring(dampingRatio = 0.50f, stiffness = 420f))
-                }
-                player.togglePlayPause()
-            },
-            interactionSource = playInteraction,
-            shape = pillShape,
-            // Fallback matches the sibling prev/next buttons (14% white veil,
-            // never solid white): on the full player's dark scrim the white
-            // icon stays readable with or without refraction.
-            color = liquidGlassContainerColor(if (isTranslucent) playerForeground.copy(alpha = 0.14f) else MaterialTheme.colorScheme.primary),
-            contentColor = if (isPillGlassActive) {
-                if (isTranslucent) playerForeground else MaterialTheme.colorScheme.primary
-            } else if (isTranslucent) playerForeground.copy(alpha = 0.94f) else MaterialTheme.colorScheme.onPrimary,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
+        Box(
             modifier = Modifier
-                .width(pillWidth)
-                .height(if (isTranslucent) 56.dp else 60.dp)
+                .size(if (isTranslucent) 68.dp else 72.dp)
                 .playerLikePauseTarget()
                 .graphicsLayer {
                     val s = playScale * playPulse.value
                     scaleX = s
                     scaleY = s
-                },
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                if (state.isBuffering) {
-                    ExpressiveInlineLoadingIndicator(
-                        size = if (isTranslucent) 28.dp else 30.dp,
-                        color = androidx.compose.material3.LocalContentColor.current,
-                        strokeWidth = 3.dp,
-                    )
-                } else {
-                    AnimatedPlayPauseIcon(state.isPlaying, Modifier.size(if (isTranslucent) 28.dp else 30.dp))
-                    Spacer(Modifier.width(8.dp))
-                    AnimatedContent(
-                        targetState = state.isPlaying,
-                        transitionSpec = { (fadeIn(tween(140)) + scaleIn(initialScale = 0.90f)) togetherWith (fadeOut(tween(110)) + scaleOut(targetScale = 0.90f)) },
-                        label = "classicPlayLabel",
-                    ) { isPlaying ->
-                        Text(
-                            text = if (isPlaying) textContext.getString(R.string.wave_widget_pause) else textContext.getString(R.string.wave_widget_play),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = androidx.compose.material3.LocalContentColor.current,
-                        )
-                    }
                 }
-            }
-        }
-        LiquidGlassSurface(
-            glassModifier = Modifier.liquidGlassChrome(CircleShape, LocalLiquidGlass.current, LiquidGlassPreset.PlayerControls, interactionSource = nextInteraction),
-            onClick = hapticClick {
-                scope.launch {
-                    nextNudge.snapTo(10f)
-                    nextNudge.animateTo(0f, ExpressiveMotion.spatialFast())
-                }
-                player.next()
-            },
-            interactionSource = nextInteraction,
-            shape = CircleShape,
-            color = sideContainer,
-            contentColor = sideContent,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            modifier = Modifier
-                .size(sideSize)
-                .playerLikeNextTarget()
-                .graphicsLayer {
-                    scaleX = nextScale
-                    scaleY = nextScale
-                },
+                .clickable(interactionSource = playInteraction, indication = null, onClick = onPlayClick),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Rounded.SkipNext,
-                    textContext.getString(R.string.desc_next),
-                    Modifier.size(if (isTranslucent) 28.dp else 31.dp).graphicsLayer { translationX = nextNudge.value },
+            if (state.isBuffering) {
+                ExpressiveInlineLoadingIndicator(
+                    size = if (isTranslucent) 38.dp else 42.dp,
+                    color = iconTint,
+                    strokeWidth = 3.dp,
+                )
+            } else {
+                AnimatedPlayPauseIcon(
+                    state.isPlaying,
+                    Modifier.size(if (isTranslucent) 42.dp else 46.dp),
+                    tint = iconTint,
                 )
             }
+        }
+        Box(
+            modifier = Modifier
+                .size(sideSize)
+                .graphicsLayer { scaleX = nextScale; scaleY = nextScale }
+                .clickable(interactionSource = nextInteraction, indication = null, onClick = onNextClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.SkipNext,
+                textContext.getString(R.string.desc_next),
+                Modifier.size(if (isTranslucent) 32.dp else 36.dp).graphicsLayer { translationX = nextNudge.value },
+                tint = iconTint,
+            )
         }
         }
     }
