@@ -4005,27 +4005,34 @@ class MusicPlayer @Inject constructor(
         }
         if (animate && pauseFadeEnabled && !isCasting && playerDelegate.isInitialized() && player.isPlaying) {
             PlaybackDiagnostics.event("Player", "pause-fade-start")
-            val volumes = listOfNotNull(player, outgoingPlayer, currentStandby())
-                .distinct().associateWith { it.volume }
+            val decks = listOfNotNull(player, outgoingPlayer, currentStandby()).distinct()
+            val startVolumes = decks.associateWith { it.volume }
             lateinit var fade: PlaybackPauseFade
             fade = PlaybackPauseFade(
                 scope = CoroutineScope(applicationScope.coroutineContext + Dispatchers.Main.immediate),
                 onGain = { gain ->
-                    volumes.forEach { (deck, volume) -> deck.volume = volume * gain }
-                    autoMixCoordinator.get().setBaseVolume(appVolume * gain)
+                    val g = gain.coerceIn(0f, 1f)
+                    startVolumes.forEach { (deck, volume) -> runCatching { deck.volume = volume * g } }
+                    autoMixCoordinator.get().setBaseVolume(appVolume * g)
                 },
                 onEnd = { completed ->
-                    if (completed && pauseFade === fade) {
-                        pauseFade = null
+                    val wasCurrent = pauseFade === fade
+                    if (wasCurrent) pauseFade = null
+                    if (completed && wasCurrent) {
                         completePause()
+                        // Keep decks silent so resume can fade back in smoothly.
+                        decks.forEach { d -> runCatching { d.volume = 0f } }
+                        autoMixCoordinator.get().setBaseVolume(0f)
+                    } else {
+                        // Cancelled/interrupted: restore full volume.
+                        startVolumes.forEach { (deck, volume) -> runCatching { deck.volume = volume } }
+                        runCatching { settleVolume() }
+                        autoMixCoordinator.get().setBaseVolume(appVolume)
                     }
-                    volumes.forEach { (deck, volume) -> runCatching { deck.volume = volume } }
-                    runCatching { settleVolume() }
-                    autoMixCoordinator.get().setBaseVolume(appVolume)
                 },
             )
             pauseFade = fade
-            fade.start(durationMs = 300L)
+            fade.start(durationMs = 300L, fromGain = 1f, toGain = 0f)
         } else {
             completePause()
         }
@@ -4458,6 +4465,12 @@ class MusicPlayer @Inject constructor(
         if (index in snapshot.queue.indices && index != snapshot.currentIndex) {
             recordHistory(snapshot.current?.mediaIdKey())
         }
+        cancelCrossfade()
+        resumeFade?.cancel(); resumeFade = null
+        cancelPauseFade()
+        runCatching { outgoingPlayer?.pause() }
+        runCatching { if (playerDelegate.isInitialized()) player.pause() }
+        _state.update { it.copy(isBuffering = true, isPlaying = false, error = null, positionMs = 0L) }
         resetPlayhead(0L, snapshot.queue.getOrNull(index)?.mediaIdKey())
         if (index in 0 until player.mediaItemCount) {
             resolveAndPlayQueueItem(index)
@@ -4485,6 +4498,11 @@ class MusicPlayer @Inject constructor(
         if (pos > 5_000) {
             seekTo(0)
         } else {
+            cancelCrossfade()
+            resumeFade?.cancel(); resumeFade = null
+            cancelPauseFade()
+            runCatching { outgoingPlayer?.pause() }
+            runCatching { if (playerDelegate.isInitialized()) player.pause() }
             // Under shuffle, walk the explicit listening history first:
             // the engine permutation is rebuilt on toggle/handoff/edits, so
             // its "previous" is often a song never heard in this session.
@@ -4560,6 +4578,12 @@ class MusicPlayer @Inject constructor(
             return@onMain
         }
         val pendingState = _state.value
+        cancelCrossfade()
+        resumeFade?.cancel(); resumeFade = null
+        cancelPauseFade()
+        runCatching { outgoingPlayer?.pause() }
+        runCatching { if (playerDelegate.isInitialized()) player.pause() }
+        if (zeroVolumePlaybackObserver.shouldBlockPlayAction()) return@onMain
         recordHistory(pendingState.current?.mediaIdKey())
         val timeline = player.currentTimeline
         val fromIndex = if (pendingState.currentIndex in 0 until player.mediaItemCount) {
