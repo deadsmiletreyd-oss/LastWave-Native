@@ -686,14 +686,9 @@ internal fun MusicPlayer.resolveAndPlayQueueItem(index: Int, heldPositionMs: Lon
         resetPlayhead(heldPositionMs ?: 0L, expectedMediaId)
         resetRenderWatchdog()
         resolvingMediaIds[expectedMediaId] = generation
-        // Screen-off continuity: do NOT player.pause() here. Pausing drops
-        // ExoPlayer's WAKE_MODE_NETWORK wake/wifi lock and lets refresh()
-        // flip state to not-playing, which releases the service wake lock â€”
-        // then a locked-screen resolve stalls until unlock. The placeholder
-        // at [index] has no audible output yet, and when jumping from a
-        // different playing index keeping playback running avoids a silent
-        // gap; the seek below cuts over once the lossless-first stream is
-        // ready.
+        // Stop any currently audible item immediately (manual skip/selection should not keep old audio).
+        // Resolve continues; takeOverPlayback() will start playback when the new stream is ready.
+        runCatching { if (playerDelegate.isInitialized()) player.pause() }
         _state.update {
             it.copy(
                 current = track,
@@ -701,7 +696,7 @@ internal fun MusicPlayer.resolveAndPlayQueueItem(index: Int, heldPositionMs: Lon
                 positionMs = heldPositionMs ?: 0L,
                 bufferedPositionMs = 0L,
                 durationMs = track.durationMs ?: findKnownDuration(track) ?: 0L,
-                isPlaying = true,
+                isPlaying = false,
                 isBuffering = true,
                 error = null,
                 // New track owns its badge: clear quality so the pill never
