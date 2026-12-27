@@ -506,7 +506,7 @@ internal fun MiniPlayer(
     val density = LocalDensity.current
     val swipeThresholds = remember(density) { miniPlayerSwipeThresholds(density) }
     val isTablet = isTabletOrWideScreen()
-    val shape = if (edgeToEdge && !isTablet) SkinCornerShape(topStart = 32.dp, topEnd = 32.dp) else SkinCornerShape(100)
+    val shape = if (edgeToEdge && !isTablet) SkinCornerShape(topStart = 28.dp, topEnd = 28.dp) else SkinCornerShape(28.dp)
     val positionedModifier = if (isGlass && edgeToEdge && !isTablet) {
         modifier.fillMaxWidth()
     } else {
