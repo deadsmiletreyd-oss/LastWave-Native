@@ -3890,6 +3890,7 @@ class MusicPlayer @Inject constructor(
             player.prepare()
         }
         reclaimUsbBeforePlay()
+        pauseFade?.cancel(); pauseFade = null
         resumeFade?.cancel()
         resumeFade = if (pauseFadeEnabled && !isCasting && playerDelegate.isInitialized()) {
             val decks = listOfNotNull(player, outgoingPlayer, currentStandby()).distinct()
