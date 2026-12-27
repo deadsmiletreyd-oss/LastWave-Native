@@ -35,3 +35,27 @@
 ## Сборка (этот этап)
 - Workflow debug APK: `.github/workflows/build-debug-apk.yml` (push в `build-test` + ручной запуск, артефакт `app/build/outputs/apk/debug/*.apk`).
 - Существующий CI: `.github/workflows/build.yml` (release/test, без триггера на `build-test`).
+
+## Этап 2 — что уже есть / чего не хватает (сравнение с BitChord)
+
+### Статистика (LastWave сейчас)
+- `data/local/db/ListeningHistoryEntity.kt` + `AppDatabase` (Room): история прослушиваний, агрегации (track/album summaries, listening time), дедупликация `insertNewListens`.
+- `data/repository/HomeRepository.kt` + `ui/home/HomeViewModel.kt`: загрузка статистики (локально из Room или из Last.fm/ListenBrainz), периоды/источник (Local/Last.fm/ListenBrainz), top tracks/artists/albums, scrobbles, таймер сессии.
+- `ui/home/HomeScreenStats.kt`, `HomeListeningTime.kt`, `StatsCollapse.kt`: карточки счётчиков, подиум top artists/albums/genres, список треков, время прослушивания.
+- Скробблинг/импорт в историю: `ScrobbleRepository` (+ сервисы Last.fm/ListenBrainz).
+
+### Статистика в BitChord (что полезно и чего нет у LastWave)
+- `data/stats/ListeningStats.kt`: хранение по месяцам (JSON buckets), выбор периода (week/month/year/all-time), суммарное время, разрез по дням (day buckets) для графика/динамики.
+- `ui/screens` (Replay/Stats UI): экран с периодами и наглядной разбивкой по времени/дням.
+
+**Решение (не дублировать):** базовая статистика у LastWave уже есть. Недостающее — экспорт/сохранение истории прослушиваний в бэкапе (BitChord включает listening в backup) и явный период «всё время / 7 дней / 30 дней» уже частично покрыт источниками; добавим в бэкап историю прослушиваний (совместимо, без ломки) + мелкую недостающую агрегацию (общее время за период из локальной истории) только если её реально нет. Не трогаем плеер/эквалайзер/звук.
+
+### Бэкап (LastWave сейчас)
+- `data/backup/BackupRepository.kt` + `BackupSecrets.kt`: экспорт/импорт JSON (v9) — все DataStore (настройки + autoeq/loudness/automix/usb), плейлисты, recommendation exclusions; откат при ошибке; исключает сессионные ключи/токены (YouTube cookies/tokens, Spotify tokens) — секреты не попадают.
+- UI: `ui/settings/SettingsScreen.kt` / `SettingsViewModel.kt` (Backup & Restore: экспорт/импорт, подтверждение).
+
+### Бэкап в BitChord (что полезно и чего нет у LastWave)
+- `data/stats/Backup.kt`: бэкап включает **настройки + историю прослушиваний** (listening buckets) в одном файле; аккуратная типизация значений.
+- `data/backup/DriveBackup.kt`: авто-бэкап в Google Drive (опционально, требует Google Play services/аккаунт).
+
+**Решение (не дублировать):** ручной локальный бэкап настроек уже есть. Недостающее — включить в бэкап **локальную историю прослушиваний** (Room `listening_history`) с безопасным восстановлением (merge/replace аккуратно) и версионированием схемы; секреты/токены/cookies по-прежнему исключены. Google Drive авто-бэкап не добавляю (тяжёлая зависимость, не «бэкап настроек» по смыслу задачи и риск сборки).

@@ -300,3 +300,6 @@ LastWave is an open-source, non-commercial application developed strictly for ed
 
 <!-- [![GitGem](https://gitgem.org/api/badge/github/Clash-Projects/LastWave-Native.svg)](https://gitgem.org/github/Clash-Projects/LastWave-Native) -->
 <a href="https://gitgem.org/github/Clash-Projects/LastWave-Native"><img src="https://gitgem.org/api/badge/github/Clash-Projects/LastWave-Native.svg" width="0" height="0" alt="" /></a>
+
+## Debug signing (fork note)
+This fork includes a dedicated **test-only** debug keystore at `app/debug.keystore` (used for debug builds / CI artifacts). It is **not** for release signing.
