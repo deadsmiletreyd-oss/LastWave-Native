@@ -266,24 +266,24 @@ internal fun FloatingNavBar(
                         val onClick = { onSelect(index) }
                         val selected = selectedIndex == index
                         val indicatorColor by animateColorAsState(
-                            targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer.copy(
-                                alpha = if (liquidGlass) 0.35f else 1f,
+                            targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(
+                                alpha = if (liquidGlass) 0.45f else 1f,
                             ) else Color.Transparent,
                             animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                             label = "md3IndicatorColor_$index",
                         )
                         val indicatorWidth by animateDpAsState(
-                            targetValue = if (selected) 64.dp else 32.dp,
+                            targetValue = if (selected) 56.dp else 24.dp,
                             animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                             label = "md3IndicatorWidth_$index",
                         )
                         val iconTint by animateColorAsState(
-                            targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
                             animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                             label = "md3IconTint_$index",
                         )
                         val labelColor by animateColorAsState(
-                            targetValue = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                             animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                             label = "md3LabelColor_$index",
                         )
