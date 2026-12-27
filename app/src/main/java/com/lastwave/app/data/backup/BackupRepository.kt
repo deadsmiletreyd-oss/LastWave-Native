@@ -17,6 +17,7 @@ import com.lastwave.app.data.local.db.SavedPlaylistDao
 import com.lastwave.app.data.local.db.SavedPlaylistEntity
 import com.lastwave.app.data.local.db.RecommendationExclusionDao
 import com.lastwave.app.data.local.db.RecommendationExclusionEntity
+import com.lastwave.app.data.local.db.ListeningHistoryDao
 import com.lastwave.app.data.local.readSafely
 import com.lastwave.app.data.playlist.PlaylistPublicMirror
 import com.lastwave.app.playback.loudnessDataStore
@@ -31,7 +32,7 @@ import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val SCHEMA_VERSION = 9
+private const val SCHEMA_VERSION = 10
 private const val BACKUP_TYPE = "lastwave-backup"
 
 /**
@@ -89,6 +90,8 @@ data class BackupFile(
     val recommendationExclusions: List<BackupRecommendationExclusionSnapshot> = emptyList(),
     /** Separate DataStore files (EQ, loudness, automix, USB), added in schema v9. */
     val extraStores: Map<String, BackupPrefsSnapshot> = emptyMap(),
+    /** Local listening history (stats), added in schema v10. No account tokens/cookies. */
+    val listeningHistory: List<BackupListeningEvent> = emptyList(),
 )
 
 sealed interface RestoreResult {
@@ -120,6 +123,7 @@ class BackupRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
     private val playlistDao: SavedPlaylistDao,
     private val recommendationExclusionDao: RecommendationExclusionDao,
+    private val listeningHistoryDao: ListeningHistoryDao,
     private val playlistPublicMirror: PlaylistPublicMirror,
 ) {
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
@@ -156,6 +160,7 @@ class BackupRepository @Inject constructor(
                 artistName = it.artistName,
             )
         }
+        val listeningHistory = listeningHistoryDao.getAll().map { it.toBackupListeningEvent() }
         val backup = BackupFile(
             createdAt = System.currentTimeMillis(),
             appVersion = appVersionName,
@@ -163,6 +168,7 @@ class BackupRepository @Inject constructor(
             playlists = playlists,
             recommendationExclusions = exclusions,
             extraStores = extraStores,
+            listeningHistory = listeningHistory,
         )
         json.encodeToString(backup)
     }
@@ -198,6 +204,7 @@ class BackupRepository @Inject constructor(
         val previousPrefsSnapshot = try { buildBackup("rollback") } catch (e: Exception) { null }
         val previousPlaylists = try { playlistDao.getAll() } catch (e: Exception) { emptyList() }
         val previousExclusions = try { recommendationExclusionDao.getAll() } catch (e: Exception) { emptyList() }
+        val previousListeningHistory = try { listeningHistoryDao.getAll() } catch (e: Exception) { emptyList() }
 
         return try {
             dataStore.edit { mutablePrefs ->
@@ -238,6 +245,10 @@ class BackupRepository @Inject constructor(
                     },
                 )
             }
+            if (backup.listeningHistory.isNotEmpty()) {
+                listeningHistoryDao.clearAll()
+                listeningHistoryDao.insert(backup.listeningHistory.map { it.toListeningHistoryEntity() })
+            }
             playlistPublicMirror.writeFromDatabase()
             RestoreResult.Success(backup.playlists.size, backup.recommendationExclusions.size)
         } catch (e: Exception) {
@@ -246,6 +257,8 @@ class BackupRepository @Inject constructor(
                 playlistDao.replaceAll(previousPlaylists)
                 recommendationExclusionDao.clear()
                 recommendationExclusionDao.upsertAll(previousExclusions)
+                listeningHistoryDao.clearAll()
+                if (previousListeningHistory.isNotEmpty()) listeningHistoryDao.insert(previousListeningHistory)
             } catch (rollbackError: Exception) {
                 // Nothing more we can safely do — surface the original failure.
             }
