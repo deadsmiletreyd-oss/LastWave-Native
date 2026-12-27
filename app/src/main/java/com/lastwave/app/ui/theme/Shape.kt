@@ -9,11 +9,11 @@ import androidx.compose.ui.unit.dp
 
 /** app.css: --radius: 20px; --radius-sm: 12px; --radius-xs: 8px */
 val LastWaveShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp),
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(32.dp),
 )
 
 /** Beyond Material3's standard 5-step Shapes() scale — for hero-style
