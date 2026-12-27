@@ -1454,6 +1454,14 @@ internal fun FullPlayer(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // â”€â”€ Header: slimmer, calmer, premium â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // BitChord-style drag handle pill at the very top.
+                Box(
+                    Modifier
+                        .padding(top = 4.dp, bottom = 2.dp)
+                        .size(36.dp, 4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(playerForeground.copy(alpha = 0.32f)),
+                )
                 // Keep the compact artwork's measured area stable while the header fades.
                 Box(Modifier.then(
                     if (currentTab == FullPlayerTab.NOW_PLAYING && !canvasFullBleedEnabled) {
@@ -1535,6 +1543,7 @@ internal fun FullPlayer(
                                     modifier = Modifier.size(26.dp),
                                 )
                             }
+                            if (currentTab == FullPlayerTab.NOW_PLAYING) {
                             Column(
                                 Modifier
                                     .align(Alignment.Center)
@@ -1543,11 +1552,7 @@ internal fun FullPlayer(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Text(
-                                    when (currentTab) {
-                                        FullPlayerTab.NOW_PLAYING -> textContext.getString(R.string.common_player_heading)
-                                        FullPlayerTab.LYRICS -> textContext.getString(R.string.player_lyrics)
-                                        FullPlayerTab.QUEUE -> textContext.getString(R.string.player_playing_queue)
-                                    },
+                                    textContext.getString(R.string.common_player_heading),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (isThemeLight) Color(0xFF222226) else Color.White.copy(alpha = 0.95f),
                                     fontWeight = FontWeight.Bold,
@@ -1556,16 +1561,50 @@ internal fun FullPlayer(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    if (currentTab == FullPlayerTab.LYRICS) {
-                                        textContext.getString(R.string.set_clarity_row, (track.title).toString(), (track.artist).toString())
-                                    } else {
-                                        state.sourceLabel.takeIf { it.isNotBlank() } ?: "LastWave"
-                                    },
+                                    state.sourceLabel.takeIf { it.isNotBlank() } ?: "LastWave",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (isThemeLight) Color(0xFF444448) else Color.White.copy(alpha = 0.70f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                            }
+                            } else {
+                            // BitChord-style compact header: artwork thumb + track title/artist.
+                            Row(
+                                Modifier
+                                    .align(Alignment.Center)
+                                    .fillMaxWidth()
+                                    .padding(start = 56.dp, end = 100.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ArtworkImage(
+                                    name = track.title,
+                                    artist = track.artist,
+                                    embeddedUrl = track.artworkUrl,
+                                    fallbackIcon = Icons.Rounded.MusicNote,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(9.dp)),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        track.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isThemeLight) Color(0xFF222226) else Color.White.copy(alpha = 0.95f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        track.artist,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isThemeLight) Color(0xFF444448) else Color.White.copy(alpha = 0.68f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                             }
                             Row(
                                 modifier = Modifier.align(Alignment.CenterEnd),
@@ -2500,13 +2539,32 @@ internal fun FullPlayer(
                                     MainControls(state, player, isTranslucent = isControlsTranslucent, design = nowPlayingDesign)
                                     }
                                     Spacer(Modifier.height(14.dp))
-                                    PlayerUtilityControls(
-                                        state = state,
-                                        player = player,
-                                        isTranslucent = isControlsTranslucent,
-                                        onOpenAudioControls = { showAudioControls = true },
-                                        modifier = Modifier.padding(top = 4.dp),
-                                    )
+                                    // BitChord-style bottom row: lyrics | transport modes | queue.
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        PlayerTabShortcutButton(
+                                            icon = Icons.Rounded.FormatQuote,
+                                            description = textContext.getString(R.string.player_show_lyrics_cd),
+                                            onClick = { onTabChange(FullPlayerTab.LYRICS) },
+                                        )
+                                        PlayerUtilityControls(
+                                            state = state,
+                                            player = player,
+                                            isTranslucent = isControlsTranslucent,
+                                            onOpenAudioControls = { showAudioControls = true },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        PlayerTabShortcutButton(
+                                            icon = Icons.Rounded.QueueMusic,
+                                            description = textContext.getString(R.string.player_playing_queue),
+                                            onClick = { onTabChange(FullPlayerTab.QUEUE) },
+                                        )
+                                    }
                                 }
                                 }
                             }
@@ -2639,4 +2697,49 @@ internal fun FullPlayer(
     }
 }
 }
+}
+
+// BitChord-style round shortcut button used in the player's bottom row.
+@Composable
+private fun PlayerTabShortcutButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val isPressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.85f else 1.0f,
+        animationSpec = ExpressiveMotion.spatialSpring(),
+        label = "tabShortcutScale",
+    )
+    val container = LocalPlayerButtonContainer.current
+    val content = LocalPlayerButtonContent.current
+    val foreground = LocalPlayerForeground.current
+    LiquidGlassSurface(
+        glassModifier = Modifier.liquidGlassChrome(
+            CircleShape,
+            LocalLiquidGlass.current,
+            LiquidGlassPreset.FloatingControls,
+            interactionSource = interaction,
+        ),
+        onClick = hapticClick(action = onClick),
+        interactionSource = interaction,
+        shape = CircleShape,
+        color = liquidGlassContainerColor(container ?: foreground.copy(alpha = 0.14f)),
+        contentColor = (content ?: foreground).copy(alpha = 0.92f),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = modifier
+            .size(46.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, description, Modifier.size(22.dp))
+        }
+    }
 }

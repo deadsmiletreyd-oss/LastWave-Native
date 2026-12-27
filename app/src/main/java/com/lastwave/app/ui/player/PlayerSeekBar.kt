@@ -909,10 +909,10 @@ internal fun SeekBar(
         val currentSecond = dragFraction?.let {
             (it * durationSecond).toLong().coerceIn(0L, durationSecond)
         } ?: elapsedSeconds.longValue
-        val remainingSecond = (durationSecond - currentSecond).coerceAtLeast(0L)
         val formattedElapsed = remember(currentSecond) { formatTime(currentSecond * 1000L) }
-        val formattedRemaining = remember(remainingSecond, boundedDurationMs) {
-            if (boundedDurationMs > 0L) "\u2212${formatTime(remainingSecond * 1000L)}" else "--:--"
+        // BitChord-style: total duration on the right instead of -remaining.
+        val formattedRemaining = remember(boundedDurationMs) {
+            if (boundedDurationMs > 0L) formatTime(boundedDurationMs) else "--:--"
         }
         Row(
             modifier = Modifier
