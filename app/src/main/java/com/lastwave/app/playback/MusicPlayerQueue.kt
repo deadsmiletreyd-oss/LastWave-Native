@@ -600,7 +600,7 @@ internal fun MusicPlayer.takeOverPlayback(index: Int, expectedMediaId: String, h
         if (heldPositionMs != null) {
             player.seekTo(index, heldPositionMs)
         } else if (!alreadyAudible) {
-            player.seekToDefaultPosition(index)
+            player.seekTo(index, 0L)
         }
         resetRenderWatchdog()
         reclaimUsbBeforePlay()

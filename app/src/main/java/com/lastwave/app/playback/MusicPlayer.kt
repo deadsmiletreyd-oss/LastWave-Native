@@ -4636,7 +4636,7 @@ class MusicPlayer @Inject constructor(
             }
             return@onMain
         }
-        if (index in 0 until player.mediaItemCount) resolveAndPlayQueueItem(index)
+        if (index in 0 until player.mediaItemCount) resolveAndPlayQueueItem(index, 0L)
         else playPendingQueueItem(index, pendingState)
     }
 
