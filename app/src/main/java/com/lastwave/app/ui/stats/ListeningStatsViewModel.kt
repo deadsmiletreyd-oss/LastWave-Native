@@ -347,32 +347,30 @@ class ListeningStatsViewModel @Inject constructor(
                 CategoryRow(it.name, it.artist, it.playCount, dur, it.artworkUrl ?: artworkByTrack[it.key], it.name, it.artist)
             }
             CategoryFilter.ARTIST -> {
-                val byArtist = HashMap<String, Triple<String, Pair<Int, Long>, String?>>() // (title, (playCount, durationMs), artUrl)
-                val trackCountByArtist = HashMap<String, Int>()
+                val byArtist = HashMap<String, ArtistAgg>()
                 for (t in ranked) {
                     val cleanArtist = ArtistHelper.primaryArtist(t.artist).ifBlank { t.artist }.trim()
                     if (cleanArtist.isBlank()) continue
                     val key = cleanArtist.lowercase(Locale.ROOT)
                     val dur = trackDurationMs[t.key] ?: 0L
                     val cur = byArtist[key]
-                    val art = cur?.third ?: t.artworkUrl ?: artworkByTrack[t.key]
-                    byArtist[key] = Triple(
-                        cur?.first ?: cleanArtist,
-                        cur != null ? Pair(cur.second.first + t.playCount, cur.second.second + dur) : Pair(t.playCount, dur),
-                        art
+                    byArtist[key] = ArtistAgg(
+                        name = cleanArtist,
+                        plays = (cur?.plays ?: 0) + t.playCount,
+                        durationMs = (cur?.durationMs ?: 0L) + dur,
+                        trackCount = (cur?.trackCount ?: 0) + 1,
+                        artworkUrl = cur?.artworkUrl ?: t.artworkUrl ?: artworkByTrack[t.key],
                     )
-                    trackCountByArtist[key] = (trackCountByArtist[key] ?: 0) + 1
                 }
-                byArtist.entries.map { (key, triple) ->
-                    val trackCount = trackCountByArtist[key] ?: 1
+                byArtist.values.map { agg ->
                     CategoryRow(
-                        title = triple.first,
-                        subtitle = "$trackCount ${if (trackCount == 1) "track" else "tracks"}",
-                        plays = triple.second.first,
-                        durationMs = triple.second.second,
-                        artworkUrl = triple.third,
-                        artworkName = "artist:${triple.first}",
-                        artworkArtist = triple.first,
+                        title = agg.name,
+                        subtitle = "${agg.trackCount} ${if (agg.trackCount == 1) "track" else "tracks"}",
+                        plays = agg.plays,
+                        durationMs = agg.durationMs,
+                        artworkUrl = agg.artworkUrl,
+                        artworkName = "artist:${agg.name}",
+                        artworkArtist = agg.name,
                     )
                 }.sortedByDescending { it.plays }
             }
@@ -865,6 +863,14 @@ internal fun durationLabel(ms: Long, estimated: Boolean = false): String {
     }
     return if (estimated) "~$label" else label
 }
+
+private data class ArtistAgg(
+    val name: String,
+    val plays: Int,
+    val durationMs: Long,
+    val trackCount: Int,
+    val artworkUrl: String?,
+)
 
 private data class AlbumAgg(
     val album: String,
