@@ -516,27 +516,12 @@ internal fun FullPlayer(
     // landscape layout draws its own full-bleed art pane on the left
     // (LandscapeArtworkPane), so the portrait hero must not paint behind it.
     val fullBleedBlocked = isTabletLandscape
-    val showFullBleed = canvasFullBleedEnabled && !showSyncedVideo && !fullBleedBlocked
-    val showSleeveCanvas = isCanvasActive && !showFullBleed && !showSyncedVideo
-    // activeCanvas is the single gate every render branch below keys off, so it also
-    // carries the Animated Album Canvas toggle. The ViewModel nulls canvasState
-    // asynchronously, so without this a disabled toggle still paints one frame of
-    // motion artwork over the cover.
-    val activeCanvas = remember(canvas, canvasFullBleedEnabled, canvasEnabled) {
-        if (!canvasEnabled) {
-            null
-        } else {
-            val tall = canvas?.tallUrl
-            // Full Screen Artwork picks the tall clip in every layout, including
-            // the tablet's two-column pane.
-            if (canvasFullBleedEnabled && canvas != null && !tall.isNullOrBlank()) {
-                canvas.copy(url = tall)
-            } else {
-                canvas
-            }
-        }
-    }
-    val canvasMotionVisible = activeCanvas != null && !showSyncedVideo && currentTab == FullPlayerTab.NOW_PLAYING
+    // BitChord presentation: a square rounded cover with margins over a muted
+    // blurred artwork backdrop, instead of full-bleed artwork.
+    val showFullBleed = false
+    val showSleeveCanvas = false
+    val activeCanvas: com.lastwave.app.data.canvas.CanvasArtwork? = null
+    val canvasMotionVisible = false
     val liveCanvasGradientBlur = canvasGradientBlurEnabled && showFullBleed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val canvasMotionSource = remember(activeCanvas, track.videoId) { CanvasMotionSource() }
     var canvasAspect by remember(activeCanvas?.url) { mutableFloatStateOf(0f) }
@@ -2513,33 +2498,48 @@ internal fun FullPlayer(
                                     Spacer(Modifier.height(6.dp))
                                     MainControls(state, player, isTranslucent = isControlsTranslucent, design = nowPlayingDesign)
                                     }
-                                    Spacer(Modifier.height(14.dp))
-                                    // BitChord-style bottom row: lyrics | transport modes | queue.
+                                    Spacer(Modifier.height(20.dp))
+                                    // BitChord-style bottom row: plain lyrics | audio output | queue icons.
+                                    val bottomIconTint = if (isThemeLight) Color(0xFF444448) else Color.White.copy(alpha = 0.90f)
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(top = 4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            .padding(horizontal = 24.dp),
+                                        horizontalArrangement = Arrangement.SpaceEvenly,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        PlayerTabShortcutButton(
+                                        BitChordIconButton(
                                             icon = Icons.Rounded.FormatQuote,
                                             description = textContext.getString(R.string.player_show_lyrics_cd),
+                                            tint = bottomIconTint,
                                             onClick = { onTabChange(FullPlayerTab.LYRICS) },
                                         )
-                                        PlayerUtilityControls(
-                                            state = state,
-                                            player = player,
-                                            isTranslucent = isControlsTranslucent,
-                                            onOpenAudioControls = { showAudioControls = true },
-                                            modifier = Modifier.weight(1f),
+                                        BitChordIconButton(
+                                            icon = Icons.Rounded.Headphones,
+                                            description = textContext.getString(R.string.player_audio_controls),
+                                            tint = bottomIconTint,
+                                            onClick = { showAudioControls = true },
                                         )
-                                        PlayerTabShortcutButton(
+                                        BitChordIconButton(
                                             icon = Icons.Rounded.QueueMusic,
                                             description = textContext.getString(R.string.player_playing_queue),
+                                            tint = bottomIconTint,
                                             onClick = { onTabChange(FullPlayerTab.QUEUE) },
                                         )
                                     }
+                                    Spacer(Modifier.height(10.dp))
+                                    val bitChordFormat = buildList {
+                                        state.audioCodec?.takeIf { it.isNotBlank() }?.let { add(it) }
+                                        state.samplingRateKHz?.let { add("${"%.1f".format(it)} kHz") }
+                                        state.bitrateKbps?.let { add("$it kbps") }
+                                    }.joinToString(" · ")
+                                    Text(
+                                        bitChordFormat,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isThemeLight) Color(0xFF444448) else Color.White.copy(alpha = 0.55f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                                 }
                             }
@@ -2674,11 +2674,12 @@ internal fun FullPlayer(
 }
 }
 
-// BitChord-style round shortcut button used in the player's bottom row.
+// BitChord-style plain icon button (no container/glass).
 @Composable
-private fun PlayerTabShortcutButton(
+private fun BitChordIconButton(
     icon: ImageVector,
     description: String,
+    tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -2687,34 +2688,16 @@ private fun PlayerTabShortcutButton(
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.85f else 1.0f,
         animationSpec = ExpressiveMotion.spatialSpring(),
-        label = "tabShortcutScale",
+        label = "bitChordIconScale",
     )
-    val container = LocalPlayerButtonContainer.current
-    val content = LocalPlayerButtonContent.current
-    val foreground = LocalPlayerForeground.current
-    LiquidGlassSurface(
-        glassModifier = Modifier.liquidGlassChrome(
-            CircleShape,
-            LocalLiquidGlass.current,
-            LiquidGlassPreset.FloatingControls,
-            interactionSource = interaction,
-        ),
-        onClick = hapticClick(action = onClick),
-        interactionSource = interaction,
-        shape = CircleShape,
-        color = liquidGlassContainerColor(container ?: foreground.copy(alpha = 0.14f)),
-        contentColor = (content ?: foreground).copy(alpha = 0.92f),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+    val click = hapticClick(action = onClick)
+    Box(
         modifier = modifier
-            .size(46.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
+            .size(48.dp)
+            .clickable(interactionSource = interaction, indication = null, onClick = click)
+            .graphicsLayer { scaleX = scale; scaleY = scale },
+        contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, description, Modifier.size(22.dp))
-        }
+        Icon(icon, description, Modifier.size(24.dp), tint = tint)
     }
 }
