@@ -1892,7 +1892,7 @@ internal fun FullPlayer(
                                 Column(
                                     Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = if (isVideoActive) 0.dp else 20.dp)
+                                        .padding(horizontal = if (isVideoActive) 0.dp else 12.dp)
                                         .padding(bottom = 12.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
@@ -2071,9 +2071,9 @@ internal fun FullPlayer(
                                             },
                                         contentAlignment = if (isVideoActive) BiasAlignment(0f, videoBias) else BiasAlignment(0f, if (isTablet) -0.15f else -0.55f),
                                     ) {
-                                        val artworkSize = (minOf(maxWidth, maxHeight) - 6.dp)
+val artworkSize = (minOf(maxWidth, maxHeight) - 4.dp)
                                             .coerceAtLeast(0.dp)
-                                            .coerceAtMost(if (isTablet) 460.dp else 370.dp)
+                                            .coerceAtMost(if (isTablet) 460.dp else 390.dp)
 
                                         if (sleeveAlpha > 0.001f) {
                                             if (isVideoActive) {
