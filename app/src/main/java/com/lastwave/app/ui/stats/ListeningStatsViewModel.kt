@@ -341,24 +341,6 @@ class ListeningStatsViewModel @Inject constructor(
             }.sortedByDescending { it.playCount }
         }
 
-private data class AlbumAgg(
-    val album: String,
-    val artist: String,
-    val plays: Int,
-    val durationMs: Long,
-    val artworkUrl: String?,
-)
-
-data class CategoryRow(
-    val title: String,
-    val subtitle: String,
-    val plays: Int,
-    val durationMs: Long,
-    val artworkUrl: String? = null,
-    val artworkName: String = title,
-    val artworkArtist: String = subtitle,
-)
-
         val rows = when (state.selectedCategory) {
             CategoryFilter.SONG -> ranked.map {
                 val dur = (trackDurationMs[it.key] ?: 0L)
@@ -780,36 +762,18 @@ internal fun statsRangeIsPartial(rangeCutoff: Long, completeSinceMillis: Long, r
 }
 
 internal fun statsRangeCutoff(range: StatsTimeRange, nowMillis: Long = System.currentTimeMillis()): Long {
-    return when (range) {
-        StatsTimeRange.TODAY -> {
-            val c = Calendar.getInstance()
-            c.timeInMillis = nowMillis
-            c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
-            c.timeInMillis
+    if (range == StatsTimeRange.ALL_TIME) return 0L
+    return Calendar.getInstance().apply {
+        timeInMillis = nowMillis
+        when (range) {
+            StatsTimeRange.TODAY -> Unit
+            StatsTimeRange.WEEK -> set(Calendar.DAY_OF_WEEK, firstDayOfWeek)
+            StatsTimeRange.MONTH_TO_DATE -> set(Calendar.DAY_OF_MONTH, 1)
+            StatsTimeRange.YEAR_TO_DATE -> set(Calendar.DAY_OF_YEAR, 1)
+            StatsTimeRange.ALL_TIME -> Unit
         }
-        StatsTimeRange.WEEK -> {
-            val c = Calendar.getInstance()
-            c.timeInMillis = nowMillis
-            c.set(Calendar.DAY_OF_WEEK, firstDayOfWeek)
-            c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
-            c.timeInMillis
-        }
-        StatsTimeRange.MONTH_TO_DATE -> {
-            val c = Calendar.getInstance()
-            c.timeInMillis = nowMillis
-            c.set(Calendar.DAY_OF_MONTH, 1)
-            c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
-            c.timeInMillis
-        }
-        StatsTimeRange.YEAR_TO_DATE -> {
-            val c = Calendar.getInstance()
-            c.timeInMillis = nowMillis
-            c.set(Calendar.DAY_OF_YEAR, 1)
-            c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
-            c.timeInMillis
-        }
-        StatsTimeRange.ALL_TIME -> 0L,
-    }
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
 }
 
 /** The Year range and the 12-week heatmap both stay complete across January. */
@@ -901,3 +865,22 @@ internal fun durationLabel(ms: Long, estimated: Boolean = false): String {
     }
     return if (estimated) "~$label" else label
 }
+
+private data class AlbumAgg(
+    val album: String,
+    val artist: String,
+    val plays: Int,
+    val durationMs: Long,
+    val artworkUrl: String?,
+)
+
+data class CategoryRow(
+    val title: String,
+    val subtitle: String,
+    val plays: Int,
+    val durationMs: Long,
+    val artworkUrl: String? = null,
+    val artworkName: String = title,
+    val artworkArtist: String = subtitle,
+)
+

@@ -307,7 +307,7 @@ private fun HeroCard(state: ListeningStatsUiState, onSelectSource: (HomeStatsSou
                         StatsTimeRange.WEEK -> "THIS WEEK"
                         StatsTimeRange.MONTH_TO_DATE -> "THIS MONTH"
                         StatsTimeRange.YEAR_TO_DATE -> "THIS YEAR"
-                        StatsTimeRange.ALL_TIME -> "ALL TIME",
+                        StatsTimeRange.ALL_TIME -> "ALL TIME"
                     },
                     style = Xp.overline,
                     color = onColor.copy(alpha = 0.75f),
