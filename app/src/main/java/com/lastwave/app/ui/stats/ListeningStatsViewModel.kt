@@ -325,6 +325,11 @@ class ListeningStatsViewModel @Inject constructor(
         val events = history.filter { it.listenedAtMillis >= cutoff }
         val artworkByTrack = snapshot.artworkByTrackKey
 
+        val trackDurationMs = HashMap<String, Long>()
+        for (ev in events) {
+            trackDurationMs[ev.trackKey] = (trackDurationMs[ev.trackKey] ?: 0L) + ev.durationMs
+        }
+
         val ranked = run {
             val grouped = HashMap<String, Pair<ListeningHistoryEntity, Int>>()
             for (ev in events) {
@@ -336,29 +341,44 @@ class ListeningStatsViewModel @Inject constructor(
             }.sortedByDescending { it.playCount }
         }
 
-        data class CategoryRow(
-            val title: String,
-            val subtitle: String,
-            val plays: Int,
-            val artworkUrl: String? = null,
-            val artworkName: String = title,
-            val artworkArtist: String = subtitle,
-        )
+private data class AlbumAgg(
+    val album: String,
+    val artist: String,
+    val plays: Int,
+    val durationMs: Long,
+    val artworkUrl: String?,
+)
+
+data class CategoryRow(
+    val title: String,
+    val subtitle: String,
+    val plays: Int,
+    val durationMs: Long,
+    val artworkUrl: String? = null,
+    val artworkName: String = title,
+    val artworkArtist: String = subtitle,
+)
 
         val rows = when (state.selectedCategory) {
             CategoryFilter.SONG -> ranked.map {
-                CategoryRow(it.name, it.artist, it.playCount, it.artworkUrl ?: artworkByTrack[it.key], it.name, it.artist)
+                val dur = (trackDurationMs[it.key] ?: 0L)
+                CategoryRow(it.name, it.artist, it.playCount, dur, it.artworkUrl ?: artworkByTrack[it.key], it.name, it.artist)
             }
             CategoryFilter.ARTIST -> {
-                val byArtist = HashMap<String, Triple<String, Int, String?>>()
+                val byArtist = HashMap<String, Triple<String, Pair<Int, Long>, String?>>() // (title, (playCount, durationMs), artUrl)
                 val trackCountByArtist = HashMap<String, Int>()
                 for (t in ranked) {
                     val cleanArtist = ArtistHelper.primaryArtist(t.artist).ifBlank { t.artist }.trim()
                     if (cleanArtist.isBlank()) continue
                     val key = cleanArtist.lowercase(Locale.ROOT)
+                    val dur = trackDurationMs[t.key] ?: 0L
                     val cur = byArtist[key]
                     val art = cur?.third ?: t.artworkUrl ?: artworkByTrack[t.key]
-                    byArtist[key] = Triple(cur?.first ?: cleanArtist, (cur?.second ?: 0) + t.playCount, art)
+                    byArtist[key] = Triple(
+                        cur?.first ?: cleanArtist,
+                        cur != null ? Pair(cur.second.first + t.playCount, cur.second.second + dur) : Pair(t.playCount, dur),
+                        art
+                    )
                     trackCountByArtist[key] = (trackCountByArtist[key] ?: 0) + 1
                 }
                 byArtist.entries.map { (key, triple) ->
@@ -366,7 +386,8 @@ class ListeningStatsViewModel @Inject constructor(
                     CategoryRow(
                         title = triple.first,
                         subtitle = "$trackCount ${if (trackCount == 1) "track" else "tracks"}",
-                        plays = triple.second,
+                        plays = triple.second.first,
+                        durationMs = triple.second.second,
                         artworkUrl = triple.third,
                         artworkName = "artist:${triple.first}",
                         artworkArtist = triple.first,
@@ -374,16 +395,30 @@ class ListeningStatsViewModel @Inject constructor(
                 }.sortedByDescending { it.plays }
             }
             CategoryFilter.ALBUM -> {
-                val byAlbum = HashMap<String, Triple<String, String, Pair<Int, String?>>>()
+                val byAlbum = HashMap<String, AlbumAgg>()
                 for (ev in events) {
                     if (ev.album.isBlank()) continue
                     val albKey = "${ev.artist.trim()}|${ev.album.trim()}".lowercase(Locale.ROOT)
                     val cur = byAlbum[albKey]
-                    val art = cur?.third?.second ?: artworkByTrack[ev.trackKey]
-                    byAlbum[albKey] = Triple(ev.album, ev.artist, ((cur?.third?.first ?: 0) + 1) to art)
+                    val art = cur?.artworkUrl ?: artworkByTrack[ev.trackKey]
+                    byAlbum[albKey] = AlbumAgg(
+                        album = ev.album.trim(),
+                        artist = ev.artist.trim(),
+                        plays = (cur?.plays ?: 0) + 1,
+                        durationMs = (cur?.durationMs ?: 0L) + ev.durationMs,
+                        artworkUrl = art,
+                    )
                 }
-                byAlbum.values.map { (album, artist, countAndArt) ->
-                    CategoryRow(album, artist, countAndArt.first, countAndArt.second, album, artist)
+                byAlbum.values.map {
+                    CategoryRow(
+                        title = it.album,
+                        subtitle = it.artist,
+                        plays = it.plays,
+                        durationMs = it.durationMs,
+                        artworkUrl = it.artworkUrl,
+                        artworkName = it.album,
+                        artworkArtist = it.artist,
+                    )
                 }.sortedByDescending { it.plays }
             }
             CategoryFilter.GENRE -> emptyList()
@@ -470,6 +505,10 @@ class ListeningStatsViewModel @Inject constructor(
                     bucketKey = month
                     label = monthNames[month]
                 }
+                StatsTimeRange.ALL_TIME -> {
+                    bucketKey = year
+                    label = year.toString()
+                }
             }
             val prev = buckets[bucketKey]
             buckets[bucketKey] = if (prev == null) {
@@ -493,7 +532,7 @@ class ListeningStatsViewModel @Inject constructor(
             )
         }
 
-        val totalsAreLowerBounds = statsRangeIsPartial(cutoff, snapshot.completeSinceMillis)
+        val totalsAreLowerBounds = statsRangeIsPartial(cutoff, snapshot.completeSinceMillis, state.selectedRange)
         val scope = "${state.selectedRange.label} · ${events.size} dated listens from ${state.selectedSource.label}" +
             (if (totalsAreLowerBounds) " (available history; more listens may be missing)" else "") +
             if (isDurationEstimated) " (~3.5m/play assumed where track duration wasn't provided)." else "."
@@ -503,6 +542,10 @@ class ListeningStatsViewModel @Inject constructor(
         val uniqueArtistCount = ranked.mapTo(HashSet()) { track ->
             ArtistHelper.primaryArtist(track.artist).ifBlank { track.artist }.trim().lowercase(Locale.ROOT)
         }.count { it.isNotEmpty() }
+
+        val uniqueAlbumsCount = events.mapNotNull { ev ->
+            if (ev.album.isNotBlank()) ArtistHelper.primaryArtist(ev.artist).trim().lowercase(Locale.ROOT) to ev.album.trim().lowercase(Locale.ROOT) else null
+        }.distinct().count()
 
         // Session clustering (gaps > 30 min start a new listening session)
         var isDescending = true
@@ -685,14 +728,16 @@ class ListeningStatsViewModel @Inject constructor(
             activeDays = activeDayKeys.size,
             uniqueTracks = ranked.size,
             uniqueArtists = uniqueArtistCount,
+            uniqueAlbums = uniqueAlbumsCount,
             longestStreak = streak,
             timelineBars = bars,
             categoryItems = rows.take(20).mapIndexed { index, row ->
+                val timeLabel = if (row.durationMs > 0L) durationLabel(row.durationMs) else "-"
                 RankedCategoryItem(
                     rank = index + 1,
                     title = row.title,
                     subtitle = row.subtitle,
-                    durationLabel = "${row.plays} plays",
+                    durationLabel = "$timeLabel · ${row.plays} ${if (row.plays == 1) "прослушиваний" else "прослушиваний"}",
                     progress = row.plays.toFloat() / max,
                     artworkUrl = row.artworkUrl,
                     artworkName = row.artworkName,
@@ -727,25 +772,50 @@ internal fun mergeStatsHistory(events: List<ListeningHistoryEntity>): List<Liste
     return merged.values.sortedByDescending { it.listenedAtMillis }
 }
 
-internal fun statsRangeIsPartial(rangeCutoff: Long, completeSinceMillis: Long): Boolean =
-    completeSinceMillis > rangeCutoff
+internal fun statsRangeIsPartial(rangeCutoff: Long, completeSinceMillis: Long, range: StatsTimeRange): Boolean {
+    return when (range) {
+        StatsTimeRange.ALL_TIME -> false
+        else -> completeSinceMillis > rangeCutoff
+    }
+}
 
 internal fun statsRangeCutoff(range: StatsTimeRange, nowMillis: Long = System.currentTimeMillis()): Long {
-    return Calendar.getInstance().apply {
-        timeInMillis = nowMillis
-        when (range) {
-            StatsTimeRange.TODAY -> Unit
-            StatsTimeRange.WEEK -> set(Calendar.DAY_OF_WEEK, firstDayOfWeek)
-            StatsTimeRange.MONTH_TO_DATE -> set(Calendar.DAY_OF_MONTH, 1)
-            StatsTimeRange.YEAR_TO_DATE -> set(Calendar.DAY_OF_YEAR, 1)
+    return when (range) {
+        StatsTimeRange.TODAY -> {
+            val c = Calendar.getInstance()
+            c.timeInMillis = nowMillis
+            c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+            c.timeInMillis
         }
-        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
+        StatsTimeRange.WEEK -> {
+            val c = Calendar.getInstance()
+            c.timeInMillis = nowMillis
+            c.set(Calendar.DAY_OF_WEEK, firstDayOfWeek)
+            c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+            c.timeInMillis
+        }
+        StatsTimeRange.MONTH_TO_DATE -> {
+            val c = Calendar.getInstance()
+            c.timeInMillis = nowMillis
+            c.set(Calendar.DAY_OF_MONTH, 1)
+            c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+            c.timeInMillis
+        }
+        StatsTimeRange.YEAR_TO_DATE -> {
+            val c = Calendar.getInstance()
+            c.timeInMillis = nowMillis
+            c.set(Calendar.DAY_OF_YEAR, 1)
+            c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+            c.timeInMillis
+        }
+        StatsTimeRange.ALL_TIME -> 0L,
+    }
 }
 
 /** The Year range and the 12-week heatmap both stay complete across January. */
 internal fun statsHistoryCutoff(nowMillis: Long = System.currentTimeMillis()): Long = minOf(
     statsRangeCutoff(StatsTimeRange.YEAR_TO_DATE, nowMillis),
+    statsRangeCutoff(StatsTimeRange.ALL_TIME, nowMillis),
     Calendar.getInstance().apply {
         timeInMillis = nowMillis
         add(Calendar.DAY_OF_YEAR, -84)

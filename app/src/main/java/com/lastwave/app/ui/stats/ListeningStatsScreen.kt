@@ -214,11 +214,22 @@ private fun LazyListScope.statsContent(state: ListeningStatsUiState, viewModel: 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SectionTitle(stringResource(R.string.stats_on_repeat))
             Segmented(
-                options = listOf(CategoryFilter.SONG, CategoryFilter.ARTIST, CategoryFilter.ALBUM),
+                options = listOf(CategoryFilter.SONG, CategoryFilter.ARTIST, CategoryFilter.ALBUM, CategoryFilter.GENRE),
                 selected = state.selectedCategory,
                 label = { it.label + "s" },
                 onSelect = viewModel::setCategory,
             )
+        }
+    }
+    item {
+        Card {
+            Text("Ваша модель прослушивания", style = Xp.title, modifier = Modifier.padding(bottom = 4.dp))
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile(stringResource(R.string.pd_tracks_label), state.uniqueTracks.toString(), Modifier.weight(1f))
+                StatTile(stringResource(R.string.local_tab_artists), state.uniqueArtists.toString(), Modifier.weight(1f))
+                StatTile(stringResource(R.string.stats_albums), state.uniqueAlbums.toString(), Modifier.weight(1f))
+            }
         }
     }
     if (state.categoryItems.isEmpty()) {
@@ -296,6 +307,7 @@ private fun HeroCard(state: ListeningStatsUiState, onSelectSource: (HomeStatsSou
                         StatsTimeRange.WEEK -> "THIS WEEK"
                         StatsTimeRange.MONTH_TO_DATE -> "THIS MONTH"
                         StatsTimeRange.YEAR_TO_DATE -> "THIS YEAR"
+                        StatsTimeRange.ALL_TIME -> "ALL TIME",
                     },
                     style = Xp.overline,
                     color = onColor.copy(alpha = 0.75f),
@@ -412,6 +424,19 @@ private fun MiniStat(label: String, value: String, modifier: Modifier) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Text(value, style = Xp.number(20.sp))
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, shape = SkinCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(value, style = Xp.number(28.sp), maxLines = 1, softWrap = false)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }

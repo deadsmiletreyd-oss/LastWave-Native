@@ -46,6 +46,12 @@
     <string name="player_minimize_player" formatted="false">"Minimize player"</string>
     <string name="set_monet_color_presets" formatted="false">"Monet Color Presets"</string>
     <string name="set_monet_color" formatted="false">"Monet Dynamic Color"</string>
+    <string name="set_monet_custom_color" formatted="false">"Custom color"</string>
+    <string name="set_monet_custom_color_sub" formatted="false">"Drag the dial or enter a hex code"</string>
+    <string name="set_monet_roll_color" formatted="false">"Roll color"</string>
+    <string name="set_monet_saturation" formatted="false">"Saturation"</string>
+    <string name="set_monet_lightness" formatted="false">"Lightness"</string>
+    <string name="set_monet_hex_code" formatted="false">"Color code"</string>
     <string name="set_mono" formatted="false">"Mono"</string>
     <string name="common_player_heading" formatted="false">"NOW PLAYING"</string>
     <string name="set_bg_style" formatted="false">"Now Playing Background"</string>
@@ -402,6 +408,11 @@
     <string name="stats_no_artists">No artist rankings available for this range.</string>
     <string name="stats_no_albums">No album rankings available for this range.</string>
     <string name="stats_no_genres">No genre rankings available for this range.</string>
+    <string name="stats_replay_label">Ваша модель прослушивания</string>
+    <string name="stats_share_replay">Поделиться моим Replay</string>
+    <string name="stats_tracks">Песни</string>
+    <string name="stats_artists">Исполнители</string>
+    <string name="stats_albums">Альбомы</string>
 
     <!-- Keep mood resources in a source file collected by Crowdin. -->
     <string name="moods_title">Moods &amp; genres</string>

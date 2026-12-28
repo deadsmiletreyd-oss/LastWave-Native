@@ -46,6 +46,12 @@
     <string name="player_minimize_player" formatted="false">"Свернуть плеер"</string>
     <string name="set_monet_color_presets" formatted="false">"Цветовые пресеты Монета"</string>
     <string name="set_monet_color" formatted="false">"Динамический цвет монет"</string>
+    <string name="set_monet_custom_color" formatted="false">"Свой цвет"</string>
+    <string name="set_monet_custom_color_sub" formatted="false">"Крутите круг или введите hex-код"</string>
+    <string name="set_monet_roll_color" formatted="false">"Случайный"</string>
+    <string name="set_monet_saturation" formatted="false">"Насыщенность"</string>
+    <string name="set_monet_lightness" formatted="false">"Светлота"</string>
+    <string name="set_monet_hex_code" formatted="false">"Hex-код"</string>
     <string name="set_mono" formatted="false">"Моно"</string>
     <string name="common_player_heading" formatted="false">"СЕЙЧАС ИГРАЕТ"</string>
     <string name="set_bg_style" formatted="false">"Сейчас проигрывается фон"</string>
@@ -394,6 +400,11 @@
     <string name="stats_no_artists">Нет рейтинга исполнителей для этого диапазона.</string>
     <string name="stats_no_albums">Нет рейтинга альбомов для этого диапазона.</string>
     <string name="stats_no_genres">Нет рейтинга жанров для этого диапазона.</string>
+    <string name="stats_replay_label">Ваша модель прослушивания</string>
+    <string name="stats_share_replay">Поделиться моим Replay</string>
+    <string name="stats_tracks">Песни</string>
+    <string name="stats_artists">Исполнители</string>
+    <string name="stats_albums">Альбомы</string>
     <!-- Keep mood resources in a source file collected by Crowdin. -->
     <string name="moods_title">Настроения &amp; жанров</string>
     <string name="moods_open_all">Просмотреть все настроения и жанры</string>

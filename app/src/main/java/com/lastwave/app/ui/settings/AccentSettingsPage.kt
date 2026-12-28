@@ -4,14 +4,10 @@ import com.lastwave.app.ui.skin.SkinCard
 import com.lastwave.app.ui.skin.SkinCornerShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,8 +31,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,27 +42,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lastwave.app.data.local.AccentMode
 import com.lastwave.app.data.local.SavedAccentPreset
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 @Composable
 internal fun AccentSettingsPage(
@@ -90,6 +72,18 @@ internal fun AccentSettingsPage(
     var lightness by remember(draftHex) { mutableStateOf(hsl[2].coerceIn(0.15f, 0.85f)) }
     val selectedColor = Color.hsl(hue, saturation, lightness)
     val selectedHex = selectedColor.toAccentHex()
+    var hexText by remember { mutableStateOf(selectedHex) }
+
+    fun applyHexInput(raw: String) {
+        val normalized = normalizeAccentHex(raw.trim())
+        if (!isValidAccentHex(normalized)) return
+        val parsed = parseAccentColor(normalized)
+        val parsedHsl = FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(parsed.toArgb(), it) }
+        hue = parsedHsl[0]
+        saturation = parsedHsl[1]
+        lightness = parsedHsl[2].coerceIn(0.15f, 0.85f)
+        draftHex = normalized
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
@@ -127,6 +121,7 @@ internal fun AccentSettingsPage(
                         hue = kotlin.random.Random.nextFloat() * 360f
                         saturation = 0.58f + kotlin.random.Random.nextFloat() * 0.36f
                         lightness = 0.38f + kotlin.random.Random.nextFloat() * 0.28f
+                        hexText = Color.hsl(hue, saturation, lightness).toAccentHex()
                     },
                     shape = SkinCornerShape(18.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -144,6 +139,7 @@ internal fun AccentSettingsPage(
                 onChange = { newHue, newSaturation ->
                     hue = newHue
                     saturation = newSaturation
+                    hexText = Color.hsl(newHue, newSaturation, lightness).toAccentHex()
                 },
             )
 
@@ -152,7 +148,10 @@ internal fun AccentSettingsPage(
                 value = saturation,
                 valueLabel = "${(saturation * 100).roundToInt()}%",
                 preview = Color.hsl(hue, saturation, lightness),
-                onValueChange = { saturation = it },
+                onValueChange = {
+                    saturation = it
+                    hexText = Color.hsl(hue, it, lightness).toAccentHex()
+                },
             )
             AccentSlider(
                 label = "Lightness",
@@ -160,7 +159,10 @@ internal fun AccentSettingsPage(
                 valueLabel = "${(lightness * 100).roundToInt()}%",
                 preview = Color.hsl(hue, saturation, lightness),
                 range = 0.15f..0.85f,
-                onValueChange = { lightness = it },
+                onValueChange = {
+                    lightness = it
+                    hexText = Color.hsl(hue, saturation, it).toAccentHex()
+                },
             )
 
             Row(
@@ -169,10 +171,19 @@ internal fun AccentSettingsPage(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(Modifier.size(34.dp).clip(CircleShape).background(selectedColor))
-                Column(Modifier.weight(1f)) {
-                    Text("Color code", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(selectedHex, style = MaterialTheme.typography.titleSmall, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
-                }
+                OutlinedTextField(
+                    value = hexText,
+                    onValueChange = { input ->
+                        hexText = input
+                        applyHexInput(input)
+                    },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("Color code", style = MaterialTheme.typography.labelSmall) },
+                    placeholder = { Text("#RRGGBB", fontFamily = FontFamily.Monospace) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace),
+                    isError = !isValidAccentHex(normalizeAccentHex(hexText.trim())),
+                )
                 Text("HSL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
@@ -269,111 +280,6 @@ private fun AccentShowcasePreview(color: Color) {
 }
 
 @Composable
-private fun HueSaturationDial(
-    hue: Float,
-    saturation: Float,
-    selectedColor: Color,
-    onChange: (hue: Float, saturation: Float) -> Unit,
-) {
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val dialSize = minOf(maxWidth, 300.dp)
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        val brushes = remember(dialSize, density) {
-            val diameter = with(density) { dialSize.toPx() }
-            val center = Offset(diameter / 2f, diameter / 2f)
-            val radius = diameter / 2f
-            (0 until 360 step 2).map { degree ->
-                Brush.radialGradient(
-                    colors = listOf(Color.White, Color.hsl(degree.toFloat(), 1f, 0.5f)),
-                    center = center,
-                    radius = radius,
-                )
-            }
-        }
-
-        Canvas(
-            Modifier
-                .size(dialSize)
-                .semantics { contentDescription = "Hue and saturation color wheel" }
-                .pointerInput(Unit) {
-                    fun update(position: Offset) {
-                        val centerX = size.width / 2f
-                        val centerY = size.height / 2f
-                        val dx = position.x - centerX
-                        val dy = position.y - centerY
-                        val newHue = (atan2(dy, dx) * 180f / PI.toFloat() + 90f + 360f) % 360f
-                        val newSaturation = (hypot(dx, dy) / (min(size.width, size.height) / 2f)).coerceIn(0f, 1f)
-                        onChange(newHue, newSaturation)
-                    }
-                    detectTapGestures(onTap = ::update)
-                }
-                .pointerInput(Unit) {
-                    fun update(position: Offset) {
-                        val dx = position.x - size.width / 2f
-                        val dy = position.y - size.height / 2f
-                        val newHue = (atan2(dy, dx) * 180f / PI.toFloat() + 90f + 360f) % 360f
-                        val newSaturation = (hypot(dx, dy) / (min(size.width, size.height) / 2f)).coerceIn(0f, 1f)
-                        onChange(newHue, newSaturation)
-                    }
-                    detectDragGestures(
-                        onDragStart = ::update,
-                        onDrag = { change, _ ->
-                            update(change.position)
-                            change.consume()
-                        },
-                    )
-                },
-        ) {
-            val radius = size.minDimension / 2f
-            brushes.forEachIndexed { index, brush ->
-                drawArc(
-                    brush = brush,
-                    startAngle = index * 2f - 90f,
-                    sweepAngle = 2.15f,
-                    useCenter = true,
-                )
-            }
-            drawCircle(
-                color = Color.Black.copy(alpha = 0.12f),
-                radius = radius - 1.dp.toPx(),
-                style = Stroke(width = 2.dp.toPx()),
-            )
-            val markerAngle = (hue - 90f) * PI.toFloat() / 180f
-            val marker = Offset(
-                x = size.width / 2f + cos(markerAngle) * (radius - 8.dp.toPx()) * saturation,
-                y = size.height / 2f + sin(markerAngle) * (radius - 8.dp.toPx()) * saturation,
-            )
-            drawCircle(Color.White, radius = 15.dp.toPx(), center = marker)
-            drawCircle(selectedColor, radius = 10.dp.toPx(), center = marker)
-            drawCircle(Color.Black.copy(alpha = 0.18f), radius = 15.dp.toPx(), center = marker, style = Stroke(1.dp.toPx()))
-        }
-    }
-}
-
-@Composable
-private fun AccentSlider(
-    label: String,
-    value: Float,
-    valueLabel: String,
-    preview: Color,
-    range: ClosedFloatingPointRange<Float> = 0f..1f,
-    onValueChange: (Float) -> Unit,
-) {
-    Column {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
-            Text(valueLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = range,
-            colors = SliderDefaults.colors(thumbColor = preview, activeTrackColor = preview),
-        )
-    }
-}
-
-@Composable
 private fun SavedAccentPresetRow(
     preset: SavedAccentPreset,
     onApply: () -> Unit,
@@ -399,13 +305,16 @@ private fun SavedAccentPresetRow(
     }
 }
 
-private fun normalizeAccentHex(hex: String): String = if (hex.startsWith("#")) hex else "#$hex"
+internal fun normalizeAccentHex(hex: String): String = if (hex.startsWith("#")) hex else "#$hex"
 
-private fun parseAccentColor(hex: String): Color = runCatching {
+internal fun isValidAccentHex(hex: String): Boolean =
+    Regex("^#[0-9A-Fa-f]{6}$").matches(normalizeAccentHex(hex.trim()))
+
+internal fun parseAccentColor(hex: String): Color = runCatching {
     Color(android.graphics.Color.parseColor(normalizeAccentHex(hex)))
 }.getOrElse { Color(0xFF006B58) }
 
-private fun Color.toAccentHex(): String =
+internal fun Color.toAccentHex(): String =
     String.format(Locale.ROOT, "#%06X", toArgb() and 0x00FFFFFF)
 
 private fun contrastingText(color: Color): Color =

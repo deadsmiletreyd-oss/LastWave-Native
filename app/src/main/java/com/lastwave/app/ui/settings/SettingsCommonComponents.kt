@@ -244,6 +244,17 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.sin
 import java.util.Locale
 
 import com.lastwave.app.ui.player.LocalMiniPlayerScrollClearance
@@ -685,5 +696,110 @@ internal fun SettingsActionCard(
                 tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+@Composable
+internal fun HueSaturationDial(
+    hue: Float,
+    saturation: Float,
+    selectedColor: Color,
+    onChange: (hue: Float, saturation: Float) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val dialSize = minOf(maxWidth, 300.dp)
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val brushes = remember(dialSize, density) {
+            val diameter = with(density) { dialSize.toPx() }
+            val center = Offset(diameter / 2f, diameter / 2f)
+            val radius = diameter / 2f
+            (0 until 360 step 2).map { degree ->
+                Brush.radialGradient(
+                    colors = listOf(Color.White, Color.hsl(degree.toFloat(), 1f, 0.5f)),
+                    center = center,
+                    radius = radius,
+                )
+            }
+        }
+
+        Canvas(
+            Modifier
+                .size(dialSize)
+                .semantics { contentDescription = "Hue and saturation color wheel" }
+                .pointerInput(Unit) {
+                    fun update(position: Offset) {
+                        val centerX = size.width / 2f
+                        val centerY = size.height / 2f
+                        val dx = position.x - centerX
+                        val dy = position.y - centerY
+                        val newHue = (atan2(dy, dx) * 180f / PI.toFloat() + 90f + 360f) % 360f
+                        val newSaturation = (hypot(dx, dy) / (min(size.width, size.height) / 2f)).coerceIn(0f, 1f)
+                        onChange(newHue, newSaturation)
+                    }
+                    detectTapGestures(onTap = ::update)
+                }
+                .pointerInput(Unit) {
+                    fun update(position: Offset) {
+                        val dx = position.x - size.width / 2f
+                        val dy = position.y - size.height / 2f
+                        val newHue = (atan2(dy, dx) * 180f / PI.toFloat() + 90f + 360f) % 360f
+                        val newSaturation = (hypot(dx, dy) / (min(size.width, size.height) / 2f)).coerceIn(0f, 1f)
+                        onChange(newHue, newSaturation)
+                    }
+                    detectDragGestures(
+                        onDragStart = ::update,
+                        onDrag = { change, _ ->
+                            update(change.position)
+                            change.consume()
+                        },
+                    )
+                },
+        ) {
+            val radius = size.minDimension / 2f
+            brushes.forEachIndexed { index, brush ->
+                drawArc(
+                    brush = brush,
+                    startAngle = index * 2f - 90f,
+                    sweepAngle = 2.15f,
+                    useCenter = true,
+                )
+            }
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.12f),
+                radius = radius - 1.dp.toPx(),
+                style = Stroke(width = 2.dp.toPx()),
+            )
+            val markerAngle = (hue - 90f) * PI.toFloat() / 180f
+            val marker = Offset(
+                x = size.width / 2f + cos(markerAngle) * (radius - 8.dp.toPx()) * saturation,
+                y = size.height / 2f + sin(markerAngle) * (radius - 8.dp.toPx()) * saturation,
+            )
+            drawCircle(Color.White, radius = 15.dp.toPx(), center = marker)
+            drawCircle(selectedColor, radius = 10.dp.toPx(), center = marker)
+            drawCircle(Color.Black.copy(alpha = 0.18f), radius = 15.dp.toPx(), center = marker, style = Stroke(1.dp.toPx()))
+        }
+    }
+}
+
+@Composable
+internal fun AccentSlider(
+    label: String,
+    value: Float,
+    valueLabel: String,
+    preview: Color,
+    range: ClosedFloatingPointRange<Float> = 0f..1f,
+    onValueChange: (Float) -> Unit,
+) {
+    Column {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+            Text(valueLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = range,
+            colors = SliderDefaults.colors(thumbColor = preview, activeTrackColor = preview),
+        )
     }
 }

@@ -120,7 +120,12 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Colorize
+import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
@@ -216,6 +221,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.painter.Painter
@@ -847,6 +853,7 @@ internal fun NowPlayingBackgroundDialog(
 ) {
     val textContext = LocalContext.current
     val styles = com.lastwave.app.data.local.NowPlayingBackgroundStyle.entries
+    var selectedStyle by remember(current) { mutableStateOf(current) }
 
     ExpressiveModalSheet(
         title = textContext.getString(R.string.set_bg_style),
@@ -854,24 +861,42 @@ internal fun NowPlayingBackgroundDialog(
         onDismiss = onDismiss,
         scrollable = true,
     ) {
-        ExpressiveSegmentedGroup {
-            styles.forEachIndexed { index, style ->
-                val styleIcon = when (style) {
-                    com.lastwave.app.data.local.NowPlayingBackgroundStyle.FLUID -> Icons.Rounded.Waves
-                    com.lastwave.app.data.local.NowPlayingBackgroundStyle.STATIC_BLUR -> Icons.Rounded.FilterTiltShift
-                    com.lastwave.app.data.local.NowPlayingBackgroundStyle.MONET_DYNAMIC -> Icons.Rounded.AutoAwesome
-                    com.lastwave.app.data.local.NowPlayingBackgroundStyle.SOLID -> Icons.Rounded.Contrast
-                    com.lastwave.app.data.local.NowPlayingBackgroundStyle.MONET_COLORS -> Icons.Rounded.Palette
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            BackgroundStylePreview(
+                style = selectedStyle,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ExpressiveSegmentedGroup {
+                styles.forEachIndexed { index, style ->
+                    val styleIcon = when (style) {
+                        com.lastwave.app.data.local.NowPlayingBackgroundStyle.FLUID -> Icons.Rounded.Waves
+                        com.lastwave.app.data.local.NowPlayingBackgroundStyle.STATIC_BLUR -> Icons.Rounded.FilterTiltShift
+                        com.lastwave.app.data.local.NowPlayingBackgroundStyle.MONET_DYNAMIC -> Icons.Rounded.AutoAwesome
+                        com.lastwave.app.data.local.NowPlayingBackgroundStyle.SOLID -> Icons.Rounded.Contrast
+                        com.lastwave.app.data.local.NowPlayingBackgroundStyle.MONET_COLORS -> Icons.Rounded.Palette
+                    }
+                    ExpressiveSegmentedOptionRow(
+                        selected = selectedStyle == style,
+                        position = groupPositionFor(index, styles.size),
+                        title = style.title,
+                        subtitle = style.subtitle,
+                        icon = styleIcon,
+                        badge = if (style == com.lastwave.app.data.local.NowPlayingBackgroundStyle.MONET_COLORS) "Dark" else null,
+                        onClick = { selectedStyle = style },
+                    )
                 }
-                ExpressiveSegmentedOptionRow(
-                    selected = current == style,
-                    position = groupPositionFor(index, styles.size),
-                    title = style.title,
-                    subtitle = style.subtitle,
-                    icon = styleIcon,
-                    badge = if (style == com.lastwave.app.data.local.NowPlayingBackgroundStyle.MONET_COLORS) "Dark" else null,
-                    onClick = { onSelect(style) },
-                )
+            }
+            Button(
+                onClick = { onSelect(selectedStyle) },
+                shape = CircleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            ) {
+                Text(stringResource(R.string.common_done), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -887,6 +912,34 @@ internal fun NowPlayingMonetDialog(
 ) {
     val textContext = LocalContext.current
     val modes = com.lastwave.app.data.local.NowPlayingMonetMode.entries
+    val initialHsl = remember(currentHex) {
+        val argb = runCatching { android.graphics.Color.parseColor(normalizeAccentHex(currentHex)) }
+            .getOrElse { android.graphics.Color.parseColor("#006B58") }
+        FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(argb, it) }
+    }
+    var customHue by remember(currentHex) { mutableStateOf(initialHsl[0]) }
+    var customSaturation by remember(currentHex) { mutableStateOf(initialHsl[1]) }
+    var customLightness by remember(currentHex) { mutableStateOf(initialHsl[2].coerceIn(0.15f, 0.85f)) }
+    val customColor = Color.hsl(customHue, customSaturation, customLightness)
+    var hexInput by remember(currentHex) { mutableStateOf(customColor.toAccentHex()) }
+
+    fun applyCustomColor(hue: Float, saturation: Float, lightness: Float) {
+        customHue = hue
+        customSaturation = saturation
+        customLightness = lightness
+        val hex = Color.hsl(hue, saturation, lightness).toAccentHex()
+        hexInput = hex
+        onSelectMode(com.lastwave.app.data.local.NowPlayingMonetMode.CUSTOM)
+        onSelectCustomHex(hex)
+    }
+
+    fun applyCustomHex(raw: String) {
+        val normalized = normalizeAccentHex(raw.trim())
+        if (!isValidAccentHex(normalized)) return
+        val argb = android.graphics.Color.parseColor(normalized)
+        val parsedHsl = FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(argb, it) }
+        applyCustomColor(parsedHsl[0], parsedHsl[1], parsedHsl[2].coerceIn(0.15f, 0.85f))
+    }
 
     ExpressiveModalSheet(
         title = textContext.getString(R.string.set_monet_color),
@@ -963,6 +1016,101 @@ internal fun NowPlayingMonetDialog(
                 }
             }
 
+            Surface(
+                shape = SkinCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                textContext.getString(R.string.set_monet_custom_color),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                textContext.getString(R.string.set_monet_custom_color_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                applyCustomColor(
+                                    kotlin.random.Random.nextFloat() * 360f,
+                                    0.58f + kotlin.random.Random.nextFloat() * 0.36f,
+                                    0.38f + kotlin.random.Random.nextFloat() * 0.28f,
+                                )
+                            },
+                            shape = SkinCornerShape(18.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Icon(Icons.Rounded.Casino, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(textContext.getString(R.string.set_monet_roll_color))
+                        }
+                    }
+
+                    HueSaturationDial(
+                        hue = customHue,
+                        saturation = customSaturation,
+                        selectedColor = customColor,
+                        onChange = { newHue, newSaturation ->
+                            applyCustomColor(newHue, newSaturation, customLightness)
+                        },
+                    )
+                    AccentSlider(
+                        label = textContext.getString(R.string.set_monet_saturation),
+                        value = customSaturation,
+                        valueLabel = "${(customSaturation * 100).roundToInt()}%",
+                        preview = customColor,
+                        onValueChange = { applyCustomColor(customHue, it, customLightness) },
+                    )
+                    AccentSlider(
+                        label = textContext.getString(R.string.set_monet_lightness),
+                        value = customLightness,
+                        valueLabel = "${(customLightness * 100).roundToInt()}%",
+                        preview = customColor,
+                        range = 0.15f..0.85f,
+                        onValueChange = { applyCustomColor(customHue, customSaturation, it) },
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(customColor),
+                        )
+                        OutlinedTextField(
+                            value = hexInput,
+                            onValueChange = { input ->
+                                hexInput = input
+                                applyCustomHex(input)
+                            },
+                            modifier = Modifier.weight(1f),
+                            label = { Text(textContext.getString(R.string.set_monet_hex_code)) },
+                            placeholder = { Text("#RRGGBB", fontFamily = FontFamily.Monospace) },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace),
+                            isError = !isValidAccentHex(normalizeAccentHex(hexInput.trim())),
+                        )
+                    }
+                }
+            }
+
             Button(
                 onClick = onDismiss,
                 shape = CircleShape,
@@ -984,6 +1132,7 @@ internal fun NowPlayingDesignDialog(
 ) {
     val textContext = LocalContext.current
     val designs = com.lastwave.app.data.local.NowPlayingDesign.entries
+    var selectedDesign by remember(current) { mutableStateOf(current) }
 
     ExpressiveModalSheet(
         title = textContext.getString(R.string.set_player_design),
@@ -991,24 +1140,150 @@ internal fun NowPlayingDesignDialog(
         onDismiss = onDismiss,
         scrollable = true,
     ) {
-        ExpressiveSegmentedGroup {
-            designs.forEachIndexed { index, design ->
-                val designIcon = when (design) {
-                    com.lastwave.app.data.local.NowPlayingDesign.CLASSIC -> Icons.Rounded.PlayCircle
-                    com.lastwave.app.data.local.NowPlayingDesign.ORBIT -> Icons.Rounded.FilterTiltShift
-                    com.lastwave.app.data.local.NowPlayingDesign.MOSAIC -> Icons.Rounded.Dashboard
-                    com.lastwave.app.data.local.NowPlayingDesign.FOCUS -> Icons.Rounded.GraphicEq
-                    com.lastwave.app.data.local.NowPlayingDesign.GALLERY -> Icons.Rounded.Apps
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PlaybackDesignPreview(
+                design = selectedDesign,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ExpressiveSegmentedGroup {
+                designs.forEachIndexed { index, design ->
+                    val designIcon = when (design) {
+                        com.lastwave.app.data.local.NowPlayingDesign.CLASSIC -> Icons.Rounded.PlayCircle
+                        com.lastwave.app.data.local.NowPlayingDesign.ORBIT -> Icons.Rounded.FilterTiltShift
+                        com.lastwave.app.data.local.NowPlayingDesign.MOSAIC -> Icons.Rounded.Dashboard
+                        com.lastwave.app.data.local.NowPlayingDesign.FOCUS -> Icons.Rounded.GraphicEq
+                        com.lastwave.app.data.local.NowPlayingDesign.GALLERY -> Icons.Rounded.Apps
+                    }
+                    ExpressiveSegmentedOptionRow(
+                        selected = selectedDesign == design,
+                        position = groupPositionFor(index, designs.size),
+                        title = design.title,
+                        subtitle = design.subtitle,
+                        icon = designIcon,
+                        onClick = { selectedDesign = design },
+                    )
                 }
-                ExpressiveSegmentedOptionRow(
-                    selected = current == design,
-                    position = groupPositionFor(index, designs.size),
-                    title = design.title,
-                    subtitle = design.subtitle,
-                    icon = designIcon,
-                    onClick = { onSelect(design) },
+            }
+            Button(
+                onClick = { onSelect(selectedDesign) },
+                shape = CircleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            ) {
+                Text(stringResource(R.string.common_done), fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaybackDesignPreview(
+    design: com.lastwave.app.data.local.NowPlayingDesign,
+    modifier: Modifier = Modifier,
+) {
+    var isPlaying by remember { mutableStateOf(true) }
+    val scheme = MaterialTheme.colorScheme
+    val sideShape: Shape = when (design) {
+        com.lastwave.app.data.local.NowPlayingDesign.ORBIT -> CircleShape
+        com.lastwave.app.data.local.NowPlayingDesign.MOSAIC -> SkinCornerShape(topStart = 18.dp, topEnd = 5.dp, bottomEnd = 18.dp, bottomStart = 5.dp)
+        com.lastwave.app.data.local.NowPlayingDesign.FOCUS -> CircleShape
+        com.lastwave.app.data.local.NowPlayingDesign.GALLERY -> RoundedCornerShape(8.dp)
+        else -> RoundedCornerShape(14.dp)
+    }
+    val playShape: Shape = when (design) {
+        com.lastwave.app.data.local.NowPlayingDesign.ORBIT -> CircleShape
+        com.lastwave.app.data.local.NowPlayingDesign.MOSAIC -> SkinCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 6.dp)
+        com.lastwave.app.data.local.NowPlayingDesign.FOCUS -> RoundedCornerShape(50)
+        com.lastwave.app.data.local.NowPlayingDesign.GALLERY -> RoundedCornerShape(12.dp)
+        else -> RoundedCornerShape(18.dp)
+    }
+    val playWidth = when (design) {
+        com.lastwave.app.data.local.NowPlayingDesign.ORBIT -> 52.dp
+        com.lastwave.app.data.local.NowPlayingDesign.FOCUS -> 92.dp
+        else -> 108.dp
+    }
+    val playHeight = if (design == com.lastwave.app.data.local.NowPlayingDesign.ORBIT) 52.dp else 44.dp
+    Box(
+        modifier = modifier
+            .background(scheme.surfaceContainerLowest, SkinCornerShape(20.dp))
+            .padding(vertical = 18.dp, horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(38.dp).clip(sideShape).background(scheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.SkipPrevious, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            }
+            Box(
+                Modifier
+                    .size(playWidth, playHeight)
+                    .clip(playShape)
+                    .background(scheme.primary.copy(alpha = 0.85f))
+                    .clickable { isPlaying = !isPlaying },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = scheme.onPrimary,
+                    modifier = Modifier.size(24.dp),
                 )
             }
+            Box(
+                Modifier.size(38.dp).clip(sideShape).background(scheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.SkipNext, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackgroundStylePreview(
+    style: com.lastwave.app.data.local.NowPlayingBackgroundStyle,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val brush: Brush? = when (style) {
+        com.lastwave.app.data.local.NowPlayingBackgroundStyle.FLUID -> Brush.linearGradient(
+            listOf(scheme.primaryContainer, scheme.secondaryContainer, scheme.tertiaryContainer),
+        )
+        com.lastwave.app.data.local.NowPlayingBackgroundStyle.STATIC_BLUR -> Brush.radialGradient(
+            listOf(scheme.primaryContainer, scheme.surfaceContainerHighest),
+        )
+        com.lastwave.app.data.local.NowPlayingBackgroundStyle.MONET_DYNAMIC -> Brush.linearGradient(
+            listOf(scheme.surfaceContainerHigh, scheme.primaryContainer),
+        )
+        com.lastwave.app.data.local.NowPlayingBackgroundStyle.SOLID -> null
+        com.lastwave.app.data.local.NowPlayingBackgroundStyle.MONET_COLORS -> Brush.linearGradient(
+            listOf(scheme.surfaceContainerHighest, scheme.secondaryContainer),
+        )
+    }
+    Box(
+        modifier = modifier
+            .height(120.dp)
+            .clip(SkinCornerShape(20.dp))
+            .then(if (brush != null) Modifier.background(brush) else Modifier.background(scheme.surfaceContainer)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .clip(SkinCornerShape(12.dp))
+                .background(scheme.surfaceContainerHigh.copy(alpha = 0.75f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.Album, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(28.dp))
         }
     }
 }
